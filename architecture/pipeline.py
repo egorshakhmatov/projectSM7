@@ -1,0 +1,379 @@
+"""Training, immutable model artifacts, evaluation and history-only forecasting."""
+from __future__ import annotations
+
+import csv
+from datetime import datetime, timedelta, timezone
+import hashlib
+import importlib.metadata
+import json
+import os
+from pathlib import Path
+import random
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import uuid
+
+import numpy as np
+import torch
+from torch import nn
+from torch.utils.data import DataLoader, TensorDataset
+
+from model import TrafficGRU
+
+ROOT = Path(__file__).resolve().parent
+DATA = ROOT.parent / 'data-project'
+sys.path.insert(0, str(DATA))
+from prepare_data import DELAYS, COUNTS, csv_digest, load_data, load_split, valid_origins
+
+TRAIN_LOCK = threading.Lock()
+
+
+def configuration():
+    config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
+    expected_model = dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
+                          bidirectional=False, bias=True, dropout=0, batch_first=True,
+                          output_size=3, output_activation='softplus')
+    if config['model'] != expected_model or config['input'] != dict(
+        window_size=8, feature_names=list(DELAYS), units='minutes', step_minutes=15, horizon_minutes=60
+    ):
+        raise ValueError('Конфигурация несовместима с реализованной GRU 8 × 3 → 3.')
+    if config['training']['loss'] != 'MSELoss' or config['training']['optimizer'] != 'Adam':
+        raise ValueError('Поддерживаются MSELoss и Adam.')
+    return config
+
+
+def atomic_json(path, payload):
+    path = Path(path)
+    atomic_bytes(path, (json.dumps(payload, ensure_ascii=False, indent=2, allow_nan=False) + '\n').encode('utf-8'))
+
+
+def atomic_bytes(path, content):
+    path = Path(path)
+    if path.resolve().is_relative_to(DATA.resolve()):
+        raise ValueError('Исходные данные и карта происхождения защищены от записи.')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, temp = tempfile.mkstemp(dir=path.parent, prefix=path.name + '.', suffix='.tmp')
+    try:
+        with os.fdopen(descriptor, 'wb') as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def model_paths(directory=None):
+    base = Path(directory) if directory else ROOT / 'models'
+    return base / 'best.pt', base / 'metadata.json'
+
+
+def save_model(model, metadata, directory):
+    import io
+    weights, info = model_paths(directory)
+    buffer = io.BytesIO()
+    torch.save({'state_dict': model.state_dict(), 'metadata': metadata}, buffer)
+    content = buffer.getvalue()
+    atomic_bytes(weights, content)
+    atomic_json(info, {**metadata, 'weights_sha256': hashlib.sha256(content).hexdigest()})
+
+
+def load_model(directory=None):
+    config = configuration()
+    weights, info = model_paths(directory)
+    if not weights.is_file() or not info.is_file():
+        raise ValueError('Обученная модель отсутствует. Нажмите «Обучить модель» или выполните train.')
+    metadata = json.loads(info.read_text(encoding='utf-8'))
+    content = weights.read_bytes()
+    if metadata.get('weights_sha256') != hashlib.sha256(content).hexdigest():
+        raise ValueError('Контрольная сумма весов не совпала с метаданными.')
+    if metadata.get('artifact_version') != 1 or metadata.get('input') != config['input'] or metadata.get('model') != config['model']:
+        raise ValueError('Несовместимые настройки сохранённой модели.')
+    import io
+    payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
+    if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
+        raise ValueError('Веса и метаданные относятся к разным запускам.')
+    model = TrafficGRU().cpu()
+    model.load_state_dict(payload['state_dict'], strict=True)
+    if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
+        raise ValueError('Веса содержат неконечные значения.')
+    model.eval()
+    return model, metadata
+
+
+def code_version():
+    try:
+        result = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True)
+        dirty = subprocess.run(['git', 'status', '--porcelain', '--untracked-files=normal'], cwd=ROOT, capture_output=True, text=True)
+    except OSError:
+        return {'commit': None, 'working_tree_dirty': None}
+    return {'commit': result.stdout.strip() if result.returncode == 0 else None,
+            'working_tree_dirty': bool(dirty.stdout.strip())}
+
+
+def mean_loss(model, loader, criterion, optimizer=None):
+    model.train(optimizer is not None)
+    total, count = 0.0, 0
+    with torch.set_grad_enabled(optimizer is not None):
+        for history, target in loader:
+            if optimizer is not None:
+                optimizer.zero_grad(set_to_none=True)
+            predictions = model(history)
+            loss = criterion(predictions, target)
+            if not torch.isfinite(loss):
+                raise ValueError('Потеря обучения стала неконечной.')
+            if optimizer is not None:
+                loss.backward()
+                optimizer.step()
+            total += loss.item() * len(history)
+            count += len(history)
+    if not count:
+        raise ValueError('Пустая выборка.')
+    return total / count
+
+
+def train(progress=None, cancel=None, output_directory=None):
+    """Only train and validation samples are requested; test never selects weights."""
+    if not TRAIN_LOCK.acquire(blocking=False):
+        raise ValueError('Обучение уже выполняется.')
+    try:
+        from filelock import FileLock, Timeout
+        (ROOT / '.runtime').mkdir(exist_ok=True)
+        try:
+            with FileLock(str(ROOT / '.runtime' / 'training.lock'), timeout=0):
+                return _train(progress, cancel, output_directory)
+        except Timeout:
+            raise ValueError('Обучение уже запущено в другом процессе.') from None
+    finally:
+        TRAIN_LOCK.release()
+
+
+def _train(progress, cancel, output_directory):
+    config = configuration()
+    settings = config['training']
+    random.seed(settings['seed'])
+    np.random.seed(settings['seed'])
+    torch.manual_seed(settings['seed'])
+    torch.set_num_threads(2)
+    torch.use_deterministic_algorithms(True)
+    report = progress or (lambda message: None)
+    dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
+    report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
+    x_train, y_train, _ = load_split('train')
+    x_val, y_val, _ = load_split('validation')
+    make_dataset = lambda x, y: TensorDataset(torch.tensor(np.asarray(x), dtype=torch.float32), torch.tensor(np.asarray(y), dtype=torch.float32))
+    train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
+                              drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
+    val_loader = DataLoader(make_dataset(x_val, y_val), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
+    model = TrafficGRU().cpu()
+    optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'])
+    criterion = nn.MSELoss()
+    run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
+    result_base = Path(output_directory) / 'training_results' if output_directory else ROOT / 'results'
+    run_dir = result_base / 'runs' / run_id
+    staged_models = run_dir / 'model'
+    model_dir = Path(output_directory) if output_directory else ROOT / 'models'
+    best_loss, best_epoch, stale = float('inf'), 0, 0
+    history = []
+    started = time.monotonic()
+    versions = {name: importlib.metadata.version(name) for name in ('torch', 'numpy', 'pandas', 'matplotlib')}
+    training_metadata = {
+        'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
+        'input': config['input'], 'model': config['model'], 'training': settings,
+        'csv_sha256_lf': dataset_hash,
+        'provenance_sha256': hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest(),
+        'versions': versions, 'code': code_version(), 'train_examples': len(x_train),
+        'validation_examples': len(x_val), 'test_used_for_selection': False,
+        'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+                          for name in ('pipeline.py', 'model.py', 'config.json')},
+        'source_hash_line_endings': 'LF',
+        'cpu_threads': 2,
+    }
+    for epoch in range(1, settings['max_epochs'] + 1):
+        if cancel is not None and cancel.is_set():
+            raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
+        train_loss = mean_loss(model, train_loader, criterion, optimizer)
+        validation_loss = mean_loss(model, val_loader, criterion)
+        history.append(dict(epoch=epoch, train_mse=train_loss, validation_mse=validation_loss))
+        if validation_loss < best_loss:
+            best_loss, best_epoch, stale = validation_loss, epoch, 0
+            save_model(model, {**training_metadata, 'best_epoch': epoch, 'validation_mse': validation_loss}, staged_models)
+        else:
+            stale += 1
+        report(f'Эпоха {epoch}/{settings["max_epochs"]}: MSE train={train_loss:.6f}; validation={validation_loss:.6f}; лучшая={best_epoch}')
+        atomic_json(run_dir / 'training_history.json', history)
+        if stale >= settings['early_stopping_patience']:
+            break
+    if cancel is not None and cancel.is_set():
+        raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
+    # Validate the completed run before publishing; never overwrite active weights mid-training.
+    if csv_digest(DATA / 'traffic_delays.csv') != dataset_hash:
+        raise ValueError('Данные изменились во время обучения; модель не опубликована.')
+    load_model(staged_models)
+    from plotting import save_learning_curve
+    curve = save_learning_curve(history, run_dir / 'learning_curve.png')
+    weights, info = model_paths(staged_models)
+    target_weights, target_info = model_paths(model_dir)
+    atomic_bytes(target_weights, weights.read_bytes())
+    atomic_bytes(target_info, info.read_bytes())
+    summary = {'run_id': run_id, 'best_epoch': best_epoch, 'validation_mse': best_loss, 'epochs': len(history),
+               'seconds': round(time.monotonic() - started, 2), 'model_directory': str(model_dir.resolve()),
+               'history': str((run_dir / 'training_history.json').resolve()), 'learning_curve': str(curve),
+               'test_used_for_selection': False}
+    atomic_json(run_dir / 'training_summary.json', summary)
+    atomic_json(result_base / 'latest_training.json', summary)
+    report('Обучение завершено. Лучшие веса сохранены.')
+    return summary
+
+
+def forecast_array(model, histories, batch_size=512):
+    result = []
+    with torch.inference_mode():
+        for start in range(0, len(histories), batch_size):
+            batch = torch.tensor(np.asarray(histories[start:start+batch_size]), dtype=torch.float32)
+            if not torch.isfinite(batch).all() or (batch < 0).any():
+                raise ValueError('Входные задержки не представимы конечными неотрицательными float32.')
+            result.append(model(batch).numpy())
+    if not result:
+        raise ValueError('Нет входных окон.')
+    predictions = np.concatenate(result).astype(np.float64)
+    if not np.isfinite(predictions).all() or (predictions < 0).any():
+        raise ValueError('Модель выдала некорректные задержки.')
+    return predictions
+
+
+def metrics(actual, predicted):
+    actual, predicted = np.asarray(actual, dtype=float), np.asarray(predicted, dtype=float)
+    if actual.ndim != 2 or actual.shape[1] != 3 or actual.shape != predicted.shape or not len(actual):
+        raise ValueError('Для метрик нужны два непустых массива [N,3].')
+    if not np.isfinite(actual).all() or not np.isfinite(predicted).all() or (actual < 0).any() or (predicted < 0).any():
+        raise ValueError('Некорректные значения для метрик.')
+    selected = predicted.argmin(axis=1)
+    minima = actual.min(axis=1)
+    chosen_actual = actual[np.arange(len(actual)), selected]
+    return {'examples': len(actual), 'mae_minutes': dict(zip('ABC', np.abs(actual-predicted).mean(axis=0).tolist())),
+            'correct_choice_rate': float(np.mean(chosen_actual == minima)),
+            'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima))}
+
+
+def text_digest_matches(expected, content):
+    normalized = content.replace(b'\r\n', b'\n')
+    variants = (content, normalized, normalized.replace(b'\n', b'\r\n'))
+    return expected in {hashlib.sha256(value).hexdigest() for value in variants}
+
+
+def evaluate(model_directory=None, output_directory=None, progress=None):
+    report = progress or (lambda message: None)
+    model, metadata = load_model(model_directory)
+    if csv_digest(DATA / 'traffic_delays.csv') != metadata['csv_sha256_lf']:
+        raise ValueError('Набор данных отличается от использованного при обучении.')
+    if not text_digest_matches(metadata['provenance_sha256'], (DATA / 'provenance.json').read_bytes()):
+        raise ValueError('Изменилась карта происхождения обучающего набора.')
+    report('Оценка на отложенных тестовых окнах.')
+    x, y, sources = load_split('test')
+    actual = np.asarray(y, dtype=np.float64)
+    predictions = forecast_array(model, x)
+    baseline = np.asarray(x, dtype=np.float64)[:, -1, :]
+    sources = np.asarray(sources)
+    groups = {'all': np.ones(len(y), dtype=bool), **{source: sources == source for source in sorted(set(sources.tolist()))}}
+    result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
+              'groups': {name: {'gru': metrics(actual[mask], predictions[mask]), 'baseline': metrics(actual[mask], baseline[mask])}
+                         for name, mask in groups.items() if mask.any()}}
+    rows, labels = load_data()
+    origins = [i for i in valid_origins(rows, labels) if rows[i]['split'] == 'test']
+    if len(origins) != len(y):
+        raise ValueError('Не совпало число временных меток и тестовых примеров.')
+    import io
+    stream = io.StringIO(newline='')
+    fields = ['forecast_origin', 'target_time', 'source'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
+    writer = csv.DictWriter(stream, fieldnames=fields)
+    writer.writeheader()
+    for index, origin in enumerate(origins):
+        chosen, base_choice = int(predictions[index].argmin()), int(baseline[index].argmin())
+        record = {'forecast_origin': rows[origin]['timestamp'], 'target_time': rows[origin+4]['timestamp'], 'source': sources[index],
+                  'model_choice': 'ABC'[chosen], 'baseline_choice': 'ABC'[base_choice],
+                  'model_extra_delay': float(actual[index, chosen]-actual[index].min()),
+                  'baseline_extra_delay': float(actual[index, base_choice]-actual[index].min())}
+        for prefix, values in (('actual', actual), ('predicted', predictions), ('baseline', baseline)):
+            record.update({f'{prefix}_{name}': float(values[index, j]) for j, name in enumerate('ABC')})
+        writer.writerow(record)
+    destination = Path(output_directory) if output_directory else ROOT / 'results'
+    atomic_bytes(destination / 'test_predictions.csv', stream.getvalue().encode('utf-8'))
+    atomic_json(destination / 'metrics.json', result)
+    return result
+
+
+def parse_time(value):
+    stamp = datetime.fromisoformat(value.replace('Z', '+00:00'))
+    if stamp.tzinfo is None or stamp.utcoffset() is None:
+        raise ValueError('Укажите полную дату и время со смещением UTC, например 2025-12-01T12:00:00+00:00.')
+    return stamp
+
+
+def read_history(csv_path, at=None):
+    with Path(csv_path).open(encoding='utf-8-sig', newline='') as stream:
+        reader = csv.DictReader(stream)
+        names = reader.fieldnames or []
+        if len(set(names)) != len(names) or not {'timestamp', *DELAYS} <= set(names):
+            raise ValueError('Нужны столбцы timestamp, delay_A, delay_B, delay_C.')
+        selected = []
+        cutoff = parse_time(at) if at else None
+        previous = None
+        for row in reader:
+            if None in row:
+                raise ValueError('Неверное число полей CSV.')
+            stamp = parse_time(row['timestamp'])
+            if previous is not None and stamp <= previous:
+                raise ValueError('Временные метки должны возрастать без дубликатов.')
+            previous = stamp
+            if cutoff is None or stamp <= cutoff:
+                selected.append((stamp, row))
+        if len(selected) < 8:
+            raise ValueError('Для прогноза нужны минимум восемь наблюдений до выбранного времени.')
+        selected = selected[-8:]
+        if cutoff is not None and selected[-1][0] != cutoff:
+            raise ValueError('В истории нет строки с выбранным временем t.')
+        times = [entry[0] for entry in selected]
+        if any(right-left != timedelta(minutes=15) for left, right in zip(times, times[1:])):
+            raise ValueError('В последних восьми наблюдениях нужен шаг ровно 15 минут.')
+        history = [[float(row[name]) for name in DELAYS] for _, row in selected]
+        values = np.asarray(history, dtype=np.float64)
+        if not np.isfinite(values).all() or (values < 0).any():
+            raise ValueError('Задержки должны быть конечными неотрицательными числами.')
+        return values, times[-1]
+
+
+def predict(csv_path=None, at=None, model_directory=None, output_path=None):
+    if output_path and Path(output_path).resolve() == Path(csv_path or DATA / 'traffic_delays.csv').resolve():
+        raise ValueError('Файл прогноза не должен перезаписывать входную историю.')
+    model, metadata = load_model(model_directory)
+    history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
+    values = forecast_array(model, history[None, :, :])[0].tolist()
+    result = {'forecast_origin': origin.isoformat(),
+              'target_time': (origin.astimezone(timezone.utc) + timedelta(minutes=60)).isoformat(),
+              'predicted_delays_minutes': values, 'selected_light': 'ABC'[int(np.argmin(values))],
+              'model_run_id': metadata['run_id']}
+    if output_path:
+        atomic_json(output_path, result)
+    return result
+
+
+def make_control_example(model_directory=None):
+    rows, labels = load_data()
+    origin = next(i for i in valid_origins(rows, labels) if rows[i]['split'] == 'test')
+    import io
+    stream = io.StringIO(newline='')
+    writer = csv.DictWriter(stream, fieldnames=['timestamp', *DELAYS])
+    writer.writeheader()
+    for row in rows[origin-7:origin+1]:
+        writer.writerow({name: row[name] for name in writer.fieldnames})
+    destination = ROOT / 'examples'
+    atomic_bytes(destination / 'history.csv', stream.getvalue().encode('utf-8'))
+    result = predict(destination / 'history.csv', model_directory=model_directory)
+    atomic_json(destination / 'expected_prediction.json', result)
+    atomic_json(destination / 'actual_target.json', {key: rows[origin+4][key] for key in ['timestamp', *DELAYS]})
+    return result
