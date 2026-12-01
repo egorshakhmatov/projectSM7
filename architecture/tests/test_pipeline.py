@@ -1,5 +1,6 @@
 """Behavioral checks for training isolation, artifacts, metrics and history inputs."""
 import csv
+import hashlib
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -29,6 +30,12 @@ class PipelineChecks(unittest.TestCase):
     def metadata(self):
         config = p.configuration()
         return dict(artifact_version=1, input=config['input'], model=config['model'], run_id='test')
+
+    def test_provenance_hash_accepts_only_line_ending_conversion(self):
+        content=b'{"source": "synthetic"}\n'
+        digest=hashlib.sha256(content.replace(b'\n',b'\r\n')).hexdigest()
+        self.assertTrue(p.text_digest_matches(digest,content))
+        self.assertFalse(p.text_digest_matches(digest,content.replace(b'synthetic',b'observed_proxy')))
 
     def test_program_can_record_version_without_git_installed(self):
         with patch.object(p.subprocess,'run',side_effect=FileNotFoundError):

@@ -260,12 +260,18 @@ def metrics(actual, predicted):
             'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima))}
 
 
+def text_digest_matches(expected, content):
+    normalized = content.replace(b'\r\n', b'\n')
+    variants = (content, normalized, normalized.replace(b'\n', b'\r\n'))
+    return expected in {hashlib.sha256(value).hexdigest() for value in variants}
+
+
 def evaluate(model_directory=None, output_directory=None, progress=None):
     report = progress or (lambda message: None)
     model, metadata = load_model(model_directory)
     if csv_digest(DATA / 'traffic_delays.csv') != metadata['csv_sha256_lf']:
         raise ValueError('Набор данных отличается от использованного при обучении.')
-    if hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest() != metadata['provenance_sha256']:
+    if not text_digest_matches(metadata['provenance_sha256'], (DATA / 'provenance.json').read_bytes()):
         raise ValueError('Изменилась карта происхождения обучающего набора.')
     report('Оценка на отложенных тестовых окнах.')
     x, y, sources = load_split('test')
