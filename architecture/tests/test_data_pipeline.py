@@ -53,7 +53,8 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
         self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [45040, 8, 3])
         for command in ("train", "evaluate", "predict"):
-            self.assertEqual(run(command).returncode, 2)
+            self.assertIn(command, data['implemented_commands'])
+            self.assertEqual(run(command, '--help').returncode, 0)
 
 
 class ExternalAuditChecks(unittest.TestCase):

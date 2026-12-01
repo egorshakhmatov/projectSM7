@@ -15,11 +15,8 @@ DATA_COMMANDS = {
     "validate": "проверить единый датасет задержек",
     "prepare": "сформировать и проверить обучающие окна",
 }
-PLANNED = {
-    "train": "Обучение подключим после интеграции GRU с подготовленными данными.",
-    "evaluate": "Оценка станет доступна после обучения модели и подключения тестовой выборки.",
-    "predict": "Для прогноза нужны модуль прогнозирования и обученные веса.",
-}
+ML_COMMANDS = {"train", "evaluate", "predict", "plot", "control-example"}
+
 
 
 def configure_console() -> None:
@@ -30,15 +27,15 @@ def configure_console() -> None:
 
 def get_status() -> dict:
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-    return {
-        "phase": "delay_data_integration",
+    status = {
+        "phase": "training_and_forecast",
         "python_version": sys.version.split()[0],
         "python_matches_spec": sys.version_info[:2] == (3, 12),
         "model_design": config["model"],
         "torch_installed": importlib.util.find_spec("torch") is not None,
         "numpy_installed": importlib.util.find_spec("numpy") is not None,
-        "implemented_commands": ["architecture", "model", "status", "gui", "verify-model", *DATA_COMMANDS],
-        "pending_commands": list(PLANNED),
+        "implemented_commands": ["architecture", "model", "status", "gui", "verify-model", *DATA_COMMANDS, *sorted(ML_COMMANDS)],
+        "pending_commands": [],
         "forecast_available": False,
         "artifacts": {
             key: {"path": value, "exists": (ROOT / value).is_file()}
@@ -47,6 +44,16 @@ def get_status() -> dict:
         },
         "note": "Наличие файла не означает, что проверены его формат и содержимое.",
     }
+    status['model_error'] = None
+    if status['torch_installed'] and all(status['artifacts'][key]['exists'] for key in ('weights', 'model_metadata')):
+        try:
+            from pipeline import load_model
+            _, metadata = load_model()
+            status['forecast_available'] = True
+            status['model_run_id'] = metadata['run_id']
+        except Exception as error:
+            status['model_error'] = str(error)
+    return status
 
 
 def show_status(as_json: bool = False) -> int:
@@ -58,8 +65,8 @@ def show_status(as_json: bool = False) -> int:
     print(f"Python: {status['python_version']}")
     print("Версия по ТЗ: " + ("совпадает" if status["python_matches_spec"] else "нужна 3.12"))
     print("Выбранная модель: GRU, один слой, 32 скрытых признака, 3 числовых прогноза.")
-    print("Работают: окно с кнопками, меню, архитектура, GRU и её техническая проверка, проверка и подготовка данных.")
-    print("Обучение и прогноз пока не подключены.")
+    print("Доступны обучение, оценка, прогноз, графики и подготовка данных.")
+    print("Обучение и оценка доступны. Прогноз: " + ("готов" if status["forecast_available"] else "сначала обучите модель"))
     print("PyTorch: " + ("найден" if status["torch_installed"] else "не установлен; для подготовки данных не нужен"))
     print("NumPy: " + ("найден" if status["numpy_installed"] else "не установлен; для подготовки данных не нужен"))
     for item in status["artifacts"].values():
@@ -143,8 +150,20 @@ def main() -> int:
     status.add_argument("--json", action="store_true", help="вывести машиночитаемый отчёт")
     for name, help_text in DATA_COMMANDS.items():
         commands.add_parser(name, help=help_text)
-    for name, explanation in PLANNED.items():
-        commands.add_parser(name, help=f"ещё не подключено: {explanation}")
+    commands.add_parser("train", help="обучить GRU по train и validation")
+    evaluation = commands.add_parser("evaluate", help="сравнить GRU и базовый алгоритм на test")
+    evaluation.add_argument("--model-directory", type=Path)
+    evaluation.add_argument("--output-directory", type=Path)
+    prediction = commands.add_parser("predict", help="прогноз по восьми наблюдениям")
+    prediction.add_argument("--history", type=Path)
+    prediction.add_argument("--at", help="время t в ISO 8601 со смещением UTC")
+    prediction.add_argument("--model-directory", type=Path)
+    prediction.add_argument("--output", type=Path, default=ROOT / "results" / "latest_prediction.json")
+    plot = commands.add_parser("plot", help="сохранить график задержек по полной дате и времени")
+    plot.add_argument("--start", help="начало в ISO 8601 со смещением UTC")
+    plot.add_argument("--end", help="окончание в ISO 8601 со смещением UTC")
+    plot.add_argument("--output", type=Path)
+    commands.add_parser("control-example", help="сохранить контрольную историю и эталонный прогноз")
     args = parser.parse_args()
     if args.command == "gui":
         from gui import main as open_gui
@@ -154,9 +173,22 @@ def main() -> int:
         from model import verify_model
         print(json.dumps(verify_model(), ensure_ascii=False, indent=2))
         return 0
-    if args.command in PLANNED:
-        print(f"Режим {args.command} ещё не подключён. {PLANNED[args.command]}", file=sys.stderr)
-        return 2
+    if args.command in ML_COMMANDS:
+        from pipeline import train, evaluate, predict, make_control_example
+        progress = lambda message: print(message, file=sys.stderr, flush=True)
+        if args.command == 'train':
+            result = train(progress=progress)
+        elif args.command == 'evaluate':
+            result = evaluate(args.model_directory, args.output_directory, progress)
+        elif args.command == 'predict':
+            result = predict(args.history, args.at, args.model_directory, args.output)
+        elif args.command == 'control-example':
+            result = make_control_example()
+        else:
+            from plotting import save_delay_plot
+            result = {'graph': str(save_delay_plot(args.output, args.start, args.end))}
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
+        return 0
     actions = {"architecture": show_architecture, "model": show_model}
     if args.command == "status":
         return show_status(args.json)
@@ -168,6 +200,6 @@ def main() -> int:
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RuntimeError, KeyError) as error:
         print(f"Не удалось запустить проект: {error}", file=sys.stderr)
         raise SystemExit(1)
