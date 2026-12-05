@@ -22,6 +22,12 @@ def sample_report():
         'baseline': {'examples': 9852, 'mae_minutes': {'A': 0.17041, 'B': 0.18153, 'C': 0.14460},
                      'correct_choice_rate': 0.467418, 'mean_extra_delay_minutes': 0.094268},
     }
+    for stats in pair.values():
+        stats['by_direction'] = {
+            'A': {'selected_examples': 4500, 'correct_choice_rate': .6, 'mean_extra_delay_minutes': .05},
+            'B': {'selected_examples': 3500, 'correct_choice_rate': .5, 'mean_extra_delay_minutes': .08},
+            'C': {'selected_examples': 1852, 'correct_choice_rate': .55, 'mean_extra_delay_minutes': .1},
+        }
     groups = {name: copy.deepcopy(pair) for name in ('all', 'observed_proxy', 'synthetic')}
     for stats in groups['observed_proxy'].values():
         stats['examples'] = 2784
@@ -43,6 +49,9 @@ class EvaluationPresentationChecks(unittest.TestCase):
         self.assertEqual(rows[1][1:3], ('7,87', '10,22'))
         self.assertEqual(rows[4][1:3], ('55,93', '46,74'))
         self.assertEqual(rows[5][1:3], ('4,05', '5,66'))
+        self.assertEqual(rows[6][1:3], ('4500', '4500'))
+        self.assertEqual(rows[7][1:3], ('60,00', '60,00'))
+        self.assertEqual(rows[8][1:3], ('3,00', '3,00'))
         self.assertEqual(self.report, original)
 
 
@@ -90,16 +99,19 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.window.update()
         self.assertEqual(self.table_values()[0][1], '7 068')
         self.app.show_evaluation(self.report)
-        self.assertEqual(len(self.table_values()), 6)
+        self.assertEqual(len(self.table_values()), 15)
         self.assertEqual(self.table_values()[0][1], '9 852')
 
     def test_evaluate_button_delivers_table_on_main_thread(self):
+        for group in self.report['groups'].values():
+            for name in ('tcn','mlp','arima'):
+                group[name] = copy.deepcopy(group['gru'])
         callback_threads = []
         original = self.app.show_evaluation
         def display_result(result):
             callback_threads.append(threading.current_thread())
             original(result)
-        with patch('pipeline.evaluate', return_value=self.report) as evaluate:
+        with patch('comparison.evaluate_comparison', return_value=self.report) as evaluate:
             self.app.show_evaluation = display_result
             self.app.start_evaluation()
             self.wait_for_job()
@@ -107,12 +119,14 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(callback_threads, [threading.main_thread()])
         self.assertEqual(self.app.tabs.select(), str(self.app.metrics_tab))
         self.assertEqual(self.table_values()[4][1], '55,93')
+        self.assertEqual(self.app.metrics_table['columns'], ('metric','gru','tcn','mlp','arima','baseline'))
+        self.assertEqual(self.table_values()[1][-1], '10,22')
         self.assertTrue(all(not button.instate(['disabled']) for button in self.app.actions))
 
     def test_failed_evaluation_keeps_previous_table_and_shows_error(self):
         self.app.show_evaluation(self.report)
         previous = self.table_values()
-        with patch('pipeline.evaluate', side_effect=ValueError('Не найдена модель')):
+        with patch('comparison.evaluate_comparison', side_effect=ValueError('Не найдена модель')):
             self.app.start_evaluation()
             self.wait_for_job()
         self.assertEqual(self.table_values(), previous)

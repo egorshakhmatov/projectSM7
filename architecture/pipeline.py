@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import TrafficGRU
+from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, create_model
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
@@ -31,7 +31,7 @@ from prepare_data import DELAYS, COUNTS, csv_digest, load_data, load_split, vali
 TRAIN_LOCK = threading.Lock()
 
 
-def configuration():
+def configuration(model_name='gru'):
     config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
     expected_model = dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                           bidirectional=False, bias=True, dropout=0, batch_first=True,
@@ -42,6 +42,10 @@ def configuration():
         raise ValueError('Конфигурация несовместима с реализованной GRU 8 × 3 → 3.')
     if config['training']['loss'] != 'MSELoss' or config['training']['optimizer'] != 'Adam':
         raise ValueError('Поддерживаются MSELoss и Adam.')
+    if model_name not in MODEL_NAMES:
+        raise ValueError(f'Неизвестная модель: {model_name}')
+    # Copy nested specifications so callers cannot change the registry.
+    config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
     return config
 
 
@@ -67,8 +71,12 @@ def atomic_bytes(path, content):
             os.unlink(temp)
 
 
-def model_paths(directory=None):
-    base = Path(directory) if directory else ROOT / 'models'
+def default_model_directory(model_name='gru'):
+    return ROOT / 'models' if model_name == 'gru' else ROOT / 'models' / model_name
+
+
+def model_paths(directory=None, model_name='gru'):
+    base = Path(directory) if directory else default_model_directory(model_name)
     return base / 'best.pt', base / 'metadata.json'
 
 
@@ -82,11 +90,11 @@ def save_model(model, metadata, directory):
     atomic_json(info, {**metadata, 'weights_sha256': hashlib.sha256(content).hexdigest()})
 
 
-def load_model(directory=None):
-    config = configuration()
-    weights, info = model_paths(directory)
+def load_model(directory=None, model_name='gru'):
+    config = configuration(model_name)
+    weights, info = model_paths(directory, model_name)
     if not weights.is_file() or not info.is_file():
-        raise ValueError('Обученная модель отсутствует. Нажмите «Обучить модель» или выполните train.')
+        raise ValueError(f'Обученная {model_name.upper()} отсутствует. Нажмите «Обучить все модели» или обучите выбранную модель.')
     metadata = json.loads(info.read_text(encoding='utf-8'))
     content = weights.read_bytes()
     if metadata.get('weights_sha256') != hashlib.sha256(content).hexdigest():
@@ -97,10 +105,12 @@ def load_model(directory=None):
     payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
     if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
         raise ValueError('Веса и метаданные относятся к разным запускам.')
-    model = TrafficGRU().cpu()
+    model = create_model(model_name).cpu()
     model.load_state_dict(payload['state_dict'], strict=True)
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError('Веса содержат неконечные значения.')
+    if model_name == 'arima' and metadata.get('selected_order') != [*model.order.tolist(), 0]:
+        raise ValueError('Порядок ARIMA не совпадает с метаданными.')
     model.eval()
     return model, metadata
 
@@ -136,7 +146,7 @@ def mean_loss(model, loader, criterion, optimizer=None):
     return total / count
 
 
-def train(progress=None, cancel=None, output_directory=None):
+def train(progress=None, cancel=None, output_directory=None, model_name='gru'):
     """Only train and validation samples are requested; test never selects weights."""
     if not TRAIN_LOCK.acquire(blocking=False):
         raise ValueError('Обучение уже выполняется.')
@@ -145,15 +155,17 @@ def train(progress=None, cancel=None, output_directory=None):
         (ROOT / '.runtime').mkdir(exist_ok=True)
         try:
             with FileLock(str(ROOT / '.runtime' / 'training.lock'), timeout=0):
-                return _train(progress, cancel, output_directory)
+                if model_name == 'arima':
+                    return _train_arima(progress, cancel, output_directory)
+                return _train(progress, cancel, output_directory, model_name)
         except Timeout:
             raise ValueError('Обучение уже запущено в другом процессе.') from None
     finally:
         TRAIN_LOCK.release()
 
 
-def _train(progress, cancel, output_directory):
-    config = configuration()
+def _train(progress, cancel, output_directory, model_name='gru'):
+    config = configuration(model_name)
     settings = config['training']
     random.seed(settings['seed'])
     np.random.seed(settings['seed'])
@@ -162,6 +174,7 @@ def _train(progress, cancel, output_directory):
     torch.use_deterministic_algorithms(True)
     report = progress or (lambda message: None)
     dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
+    provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
     report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
     x_train, y_train, _ = load_split('train')
     x_val, y_val, _ = load_split('validation')
@@ -169,14 +182,15 @@ def _train(progress, cancel, output_directory):
     train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
                               drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
     val_loader = DataLoader(make_dataset(x_val, y_val), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
-    model = TrafficGRU().cpu()
+    model = create_model(model_name).cpu()
     optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'])
     criterion = nn.MSELoss()
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
-    result_base = Path(output_directory) / 'training_results' if output_directory else ROOT / 'results'
+    result_base = (Path(output_directory) / 'training_results' if output_directory
+                   else ROOT / 'results' if model_name == 'gru' else ROOT / 'results' / model_name)
     run_dir = result_base / 'runs' / run_id
     staged_models = run_dir / 'model'
-    model_dir = Path(output_directory) if output_directory else ROOT / 'models'
+    model_dir = Path(output_directory) if output_directory else default_model_directory(model_name)
     best_loss, best_epoch, stale = float('inf'), 0, 0
     history = []
     started = time.monotonic()
@@ -185,7 +199,7 @@ def _train(progress, cancel, output_directory):
         'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
         'input': config['input'], 'model': config['model'], 'training': settings,
         'csv_sha256_lf': dataset_hash,
-        'provenance_sha256': hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest(),
+        'provenance_sha256': provenance_hash,
         'versions': versions, 'code': code_version(), 'train_examples': len(x_train),
         'validation_examples': len(x_val), 'test_used_for_selection': False,
         'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
@@ -211,16 +225,16 @@ def _train(progress, cancel, output_directory):
     if cancel is not None and cancel.is_set():
         raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
     # Validate the completed run before publishing; never overwrite active weights mid-training.
-    if csv_digest(DATA / 'traffic_delays.csv') != dataset_hash:
+    if csv_digest(DATA / 'traffic_delays.csv') != dataset_hash or hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest() != provenance_hash:
         raise ValueError('Данные изменились во время обучения; модель не опубликована.')
-    load_model(staged_models)
+    load_model(staged_models, model_name)
     from plotting import save_learning_curve
     curve = save_learning_curve(history, run_dir / 'learning_curve.png')
     weights, info = model_paths(staged_models)
     target_weights, target_info = model_paths(model_dir)
     atomic_bytes(target_weights, weights.read_bytes())
     atomic_bytes(target_info, info.read_bytes())
-    summary = {'run_id': run_id, 'best_epoch': best_epoch, 'validation_mse': best_loss, 'epochs': len(history),
+    summary = {'model_name': model_name, 'run_id': run_id, 'best_epoch': best_epoch, 'validation_mse': best_loss, 'epochs': len(history),
                'seconds': round(time.monotonic() - started, 2), 'model_directory': str(model_dir.resolve()),
                'history': str((run_dir / 'training_history.json').resolve()), 'learning_curve': str(curve),
                'test_used_for_selection': False}
@@ -230,11 +244,56 @@ def _train(progress, cancel, output_directory):
     return summary
 
 
+def _train_arima(progress, cancel, output_directory):
+    from arima_training import fit_arima
+    config = configuration('arima')
+    report = progress or (lambda message: None)
+    started = time.monotonic()
+    dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
+    provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
+    report('ARIMA: загрузка train и validation; test не используется для выбора порядка.')
+    x_train, _, _ = load_split('train')
+    x_val, y_val, _ = load_split('validation')
+    model, selection = fit_arima(x_train, x_val, y_val, report, cancel)
+    run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
+    metadata = {
+        'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
+        'input': config['input'], 'model': config['model'], 'training': {'method': 'conditional_least_squares'},
+        'csv_sha256_lf': dataset_hash, 'provenance_sha256': provenance_hash,
+        'versions': {name: importlib.metadata.version(name) for name in ('torch', 'numpy')},
+        'code': code_version(), 'train_examples': len(x_train), 'validation_examples': len(x_val),
+        'test_used_for_selection': False, **selection,
+        'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+                          for name in ('pipeline.py', 'model.py', 'arima_training.py', 'config.json')},
+        'source_hash_line_endings': 'LF',
+    }
+    result_base = Path(output_directory) / 'training_results' if output_directory else ROOT / 'results' / 'arima'
+    run_dir = result_base / 'runs' / run_id
+    staged = run_dir / 'model'
+    save_model(model, metadata, staged)
+    load_model(staged, 'arima')
+    if cancel is not None and cancel.is_set():
+        raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
+    if csv_digest(DATA / 'traffic_delays.csv') != dataset_hash or hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest() != provenance_hash:
+        raise ValueError('Данные изменились во время обучения; модель не опубликована.')
+    destination = Path(output_directory) if output_directory else default_model_directory('arima')
+    for source, target in zip(model_paths(staged), model_paths(destination)):
+        atomic_bytes(target, source.read_bytes())
+    summary = dict(model_name='arima', run_id=run_id, **selection, epochs=0, best_epoch=None,
+                   seconds=round(time.monotonic()-started, 2), model_directory=str(destination.resolve()),
+                   learning_curve=None, test_used_for_selection=False)
+    atomic_json(run_dir / 'training_summary.json', summary)
+    atomic_json(result_base / 'latest_training.json', summary)
+    report('ARIMA обучена; порядок выбран только по validation.')
+    return summary
+
+
 def forecast_array(model, histories, batch_size=512):
     result = []
     with torch.inference_mode():
         for start in range(0, len(histories), batch_size):
-            batch = torch.tensor(np.asarray(histories[start:start+batch_size]), dtype=torch.float32)
+            dtype = torch.float64 if isinstance(model, TrafficARIMA) else torch.float32
+            batch = torch.tensor(np.asarray(histories[start:start+batch_size]), dtype=dtype)
             if not torch.isfinite(batch).all() or (batch < 0).any():
                 raise ValueError('Входные задержки не представимы конечными неотрицательными float32.')
             result.append(model(batch).numpy())
@@ -255,9 +314,19 @@ def metrics(actual, predicted):
     selected = predicted.argmin(axis=1)
     minima = actual.min(axis=1)
     chosen_actual = actual[np.arange(len(actual)), selected]
+    by_direction = {}
+    for index, direction in enumerate('ABC'):
+        mask = selected == index
+        count = int(mask.sum())
+        by_direction[direction] = {
+            'selected_examples': count,
+            'mae_minutes': float(np.abs(actual[:, index]-predicted[:, index]).mean()),
+            'correct_choice_rate': float(np.mean(chosen_actual[mask] == minima[mask])) if count else None,
+            'mean_extra_delay_minutes': float(np.mean(chosen_actual[mask]-minima[mask])) if count else None,
+        }
     return {'examples': len(actual), 'mae_minutes': dict(zip('ABC', np.abs(actual-predicted).mean(axis=0).tolist())),
             'correct_choice_rate': float(np.mean(chosen_actual == minima)),
-            'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima))}
+            'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima)), 'by_direction': by_direction}
 
 
 def text_digest_matches(expected, content):
@@ -266,9 +335,9 @@ def text_digest_matches(expected, content):
     return expected in {hashlib.sha256(value).hexdigest() for value in variants}
 
 
-def evaluate(model_directory=None, output_directory=None, progress=None):
+def evaluate(model_directory=None, output_directory=None, progress=None, model_name='gru'):
     report = progress or (lambda message: None)
-    model, metadata = load_model(model_directory)
+    model, metadata = load_model(model_directory, model_name)
     if csv_digest(DATA / 'traffic_delays.csv') != metadata['csv_sha256_lf']:
         raise ValueError('Набор данных отличается от использованного при обучении.')
     if not text_digest_matches(metadata['provenance_sha256'], (DATA / 'provenance.json').read_bytes()):
@@ -281,7 +350,7 @@ def evaluate(model_directory=None, output_directory=None, progress=None):
     sources = np.asarray(sources)
     groups = {'all': np.ones(len(y), dtype=bool), **{source: sources == source for source in sorted(set(sources.tolist()))}}
     result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
-              'groups': {name: {'gru': metrics(actual[mask], predictions[mask]), 'baseline': metrics(actual[mask], baseline[mask])}
+              'groups': {name: {model_name: metrics(actual[mask], predictions[mask]), 'baseline': metrics(actual[mask], baseline[mask])}
                          for name, mask in groups.items() if mask.any()}}
     rows, labels = load_data()
     origins = [i for i in valid_origins(rows, labels) if rows[i]['split'] == 'test']
@@ -301,7 +370,7 @@ def evaluate(model_directory=None, output_directory=None, progress=None):
         for prefix, values in (('actual', actual), ('predicted', predictions), ('baseline', baseline)):
             record.update({f'{prefix}_{name}': float(values[index, j]) for j, name in enumerate('ABC')})
         writer.writerow(record)
-    destination = Path(output_directory) if output_directory else ROOT / 'results'
+    destination = Path(output_directory) if output_directory else ROOT / 'results' if model_name == 'gru' else ROOT / 'results' / model_name
     atomic_bytes(destination / 'test_predictions.csv', stream.getvalue().encode('utf-8'))
     atomic_json(destination / 'metrics.json', result)
     return result
@@ -347,16 +416,16 @@ def read_history(csv_path, at=None):
         return values, times[-1]
 
 
-def predict(csv_path=None, at=None, model_directory=None, output_path=None):
+def predict(csv_path=None, at=None, model_directory=None, output_path=None, model_name='gru'):
     if output_path and Path(output_path).resolve() == Path(csv_path or DATA / 'traffic_delays.csv').resolve():
         raise ValueError('Файл прогноза не должен перезаписывать входную историю.')
-    model, metadata = load_model(model_directory)
+    model, metadata = load_model(model_directory, model_name)
     history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
     values = forecast_array(model, history[None, :, :])[0].tolist()
     result = {'forecast_origin': origin.isoformat(),
               'target_time': (origin.astimezone(timezone.utc) + timedelta(minutes=60)).isoformat(),
               'predicted_delays_minutes': values, 'selected_light': 'ABC'[int(np.argmin(values))],
-              'model_run_id': metadata['run_id']}
+              'model_run_id': metadata['run_id'], 'model_name': model_name}
     if output_path:
         atomic_json(output_path, result)
     return result
