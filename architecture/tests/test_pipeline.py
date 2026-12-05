@@ -108,7 +108,7 @@ class PipelineChecks(unittest.TestCase):
             with self.assertRaises(ValueError): p.predict(history,model_directory=directory,output_path=history)
 
     def test_cancelled_training_keeps_published_weights(self):
-        tiny = ([[[.1,.2,.3]]*8], [[.2,.3,.4]], ['synthetic'])
+        tiny = ([[[.1,.2,.3]]*8], [[.2,.3,.4]])
         cancel = threading.Event()
         cancel.set()
         with tempfile.TemporaryDirectory() as folder, patch.object(p,'load_split',return_value=tiny):
@@ -119,7 +119,7 @@ class PipelineChecks(unittest.TestCase):
             self.assertEqual((Path(folder)/'best.pt').read_bytes(),before)
 
     def test_training_never_requests_test_and_weights_select_validation(self):
-        tiny = ([[[.1,.2,.3]]*8]*3, [[.2,.3,.4]]*3, ['synthetic']*3)
+        tiny = ([[[.1,.2,.3]]*8]*3, [[.2,.3,.4]]*3)
         settings = p.configuration()
         settings['training']['max_epochs']=3
         losses = iter([.8,.4,.7,.5,.6,.4])

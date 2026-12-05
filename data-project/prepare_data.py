@@ -10,14 +10,13 @@ import statistics
 import sys
 from collections import Counter
 from datetime import datetime, timedelta, timezone
-from itertools import groupby
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 FIELDS = ('timestamp', 'is_holiday', 'is_weekend', 'delay_A', 'delay_B', 'delay_C', 'split')
 DELAYS = ('delay_A', 'delay_B', 'delay_C')
 COUNTS = {'train': 49123, 'validation': 10526, 'test': 10527}
-WINDOW_COUNTS = {'train': 45040, 'validation': 9746, 'test': 9852}
+WINDOW_COUNTS = {name: count - 11 for name, count in COUNTS.items()}
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
 STEP = timedelta(minutes=15)
 
@@ -28,51 +27,7 @@ def csv_digest(path: Path) -> str:
 
 
 def compact(source: Path, dest: Path) -> None:
-    """Convert the previous enriched CSV to seven columns without changing observations."""
-    if dest.resolve() == ROOT.resolve() or (dest / 'traffic_delays.csv').exists() or (dest / 'provenance.json').exists():
-        raise ValueError('Миграция требует отдельной папки без существующего датасета; канонический CSV защищён от перезаписи.')
-    with source.open(encoding='utf-8-sig', newline='') as f:
-        original = list(csv.DictReader(f))
-    source_labels = [row['source'] for row in original]
-    expected_flags = [int(row['window_ok']) for row in original]
-    compact_rows = []
-    for row in original:
-        offset = int(row['utc_offset_minutes'])
-        stamp = datetime.fromisoformat(row['timestamp_utc'].replace('Z', '+00:00'))
-        local = stamp.astimezone(timezone(timedelta(minutes=offset)))
-        if local.date().isoformat() != row['date'] or local.strftime('%H:%M') != row['time']:
-            raise ValueError('Previous calendar fields do not match the timestamp')
-        compact_rows.append({'timestamp': local.isoformat(timespec='seconds'),
-                             **{field: row[field] for field in FIELDS[1:]}})
-    check_rows(compact_rows)
-    if list(valid_origins(compact_rows, source_labels)) != [i for i, flag in enumerate(expected_flags) if flag]:
-        raise ValueError('Window boundaries changed during conversion')
-    dest.mkdir(parents=True, exist_ok=True)
-    csv_path = dest / 'traffic_delays.csv'
-    with csv_path.open('w', encoding='utf-8', newline='') as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDS, lineterminator='\n')
-        writer.writeheader()
-        writer.writerows(compact_rows)
-    start = 0
-    observed_ranges = []
-    for label, group in groupby(source_labels):
-        end = start + sum(1 for _ in group)
-        if label == 'observed_proxy':
-            observed_ranges.append([start, end])
-        elif label != 'synthetic':
-            raise ValueError(f'Unknown source: {label}')
-        start = end
-    metadata = {
-        'schema_version': 1,
-        'previous_full_dataset_commit': 'aa4144b5c6389add293939e02d0e31b5d51d0c60',
-        'csv_sha256_lf': csv_digest(csv_path),
-        'rows': len(compact_rows),
-        'range_convention': 'zero-based, end exclusive; other rows are synthetic',
-        'observed_proxy_ranges': observed_ranges,
-        'source_counts': dict(Counter(source_labels)),
-        'window_counts': dict(Counter(compact_rows[i]['split'] for i in valid_origins(compact_rows, source_labels))),
-    }
-    (dest / 'provenance.json').write_text(json.dumps(metadata, indent=2) + '\n', encoding='utf-8')
+    raise ValueError('Канонический CSV защищён от перезаписи устаревшей миграцией. Используйте scenarios/build_dataset.py.')
 
 
 def check_rows(rows: list[dict]) -> None:
@@ -93,10 +48,12 @@ def check_rows(rows: list[dict]) -> None:
             raise ValueError(f'Unexpected split at row {i+2}')
 
 
-def valid_origins(rows: list[dict], labels: list[str]):
-    """Only windows with 8 history + 4 future steps in one source and split."""
+def valid_origins(rows: list[dict]):
+    """Twelve contiguous timestamps in one split; no origin classes exist."""
+    times = [datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc) for row in rows]
     for i in range(7, len(rows) - 4):
-        if all(rows[j]['split'] == rows[i]['split'] and labels[j] == labels[i] for j in range(i - 7, i + 5)):
+        if all(rows[j]['split'] == rows[i]['split'] and times[j] == times[i] + STEP * (j-i)
+               for j in range(i - 7, i + 5)):
             yield i
 
 
@@ -110,37 +67,29 @@ def load_data(directory: Path = ROOT):
     check_rows(rows)
     metadata = json.loads((directory / 'provenance.json').read_text(encoding='utf-8'))
     if metadata['csv_sha256_lf'] != csv_digest(csv_path) or metadata['rows'] != len(rows):
-        raise ValueError('Provenance is not associated with this CSV version')
-    labels = ['synthetic'] * len(rows)
-    last_end = 0
-    for start, end in metadata['observed_proxy_ranges']:
-        if not last_end <= start < end <= len(rows):
-            raise ValueError('Invalid provenance range')
-        labels[start:end] = ['observed_proxy'] * (end - start)
-        last_end = end
-    counts = dict(Counter(labels))
-    if counts != {'synthetic': 49123, 'observed_proxy': 21053} or counts != metadata['source_counts']:
-        raise ValueError('Unexpected source counts')
-    return rows, labels
+        raise ValueError('Описание набора не соответствует CSV')
+    if metadata.get('schema_version') != 2 or metadata.get('dataset_kind') != 'unified_calibrated_scenario':
+        raise ValueError('Требуется единый набор сценарных данных версии 2')
+    return rows
 
 
 def load_split(split: str, directory: Path = ROOT):
-    """Return X [N,8,3], y [N,3], and source labels as Python lists."""
+    """Return X [N,8,3] and y [N,3] for the unified chronological split."""
     if split not in COUNTS:
         raise ValueError(f'Unknown split: {split}')
-    rows, labels = load_data(directory)
+    rows = load_data(directory)
     delays = [[float(row[key]) for key in DELAYS] for row in rows]
-    origins = [i for i in valid_origins(rows, labels) if rows[i]['split'] == split]
-    return [delays[i-7:i+1] for i in origins], [delays[i+4] for i in origins], [labels[i] for i in origins]
+    origins = [i for i in valid_origins(rows) if rows[i]['split'] == split]
+    return [delays[i-7:i+1] for i in origins], [delays[i+4] for i in origins]
 
 
 def validate(directory: Path = ROOT):
-    rows, labels = load_data(directory)
-    counts = dict(Counter(rows[i]['split'] for i in valid_origins(rows, labels)))
+    rows = load_data(directory)
+    counts = dict(Counter(rows[i]['split'] for i in valid_origins(rows)))
     if counts != WINDOW_COUNTS:
         raise ValueError(f'Unexpected valid window counts: {counts}')
     print(json.dumps({'rows': len(rows), 'columns': list(FIELDS), 'splits': dict(Counter(r['split'] for r in rows)),
-                      'sources': dict(Counter(labels)), 'valid_windows': counts}, indent=2))
+                      'valid_windows': counts}, indent=2))
 
 
 def audit_external(csv_path: Path, as_of: datetime | None = None) -> dict:
@@ -287,7 +236,7 @@ if __name__ == '__main__':
         if hasattr(stream, 'reconfigure'):
             stream.reconfigure(encoding='utf-8')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--source', type=Path, help='Previous full CSV (optional; migration only)')
+    parser.add_argument('--source', type=Path, help='Устаревший режим миграции: отключён для единого сценарного набора')
     parser.add_argument('--directory', type=Path, default=ROOT)
     parser.add_argument('--audit', type=Path, help='Audit another CSV without changing the project dataset')
     parser.add_argument('--as-of', type=datetime.fromisoformat, help='Latest allowed historical timestamp (ISO with UTC offset)')

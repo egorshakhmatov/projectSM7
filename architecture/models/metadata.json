@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261201T123718Z-a61d29dd",
-  "created_at_utc": "2026-12-01T12:37:19.005109+00:00",
+  "run_id": "20261205T202816Z-65209130",
+  "created_at_utc": "2026-12-05T20:28:16.689502+00:00",
   "input": {
     "window_size": 8,
     "feature_names": [
@@ -36,8 +36,8 @@
     "early_stopping_patience": 5,
     "checkpoint_selection": "minimum_validation_loss_earliest_tie"
   },
-  "csv_sha256_lf": "344064b1f6f514b0ce091afa9bdcf987e3f6e574c8c23563a8eeaba6ada27c9a",
-  "provenance_sha256": "28754d8e2bc7aff1b61c7a00cfb214f15ce0ede65aa9c65a687f4b90bc694cbc",
+  "csv_sha256_lf": "1510c65639005e41c45983bdc812469b056dfbe4eb938afddfa15387dfb955f8",
+  "provenance_sha256": "a8ae600cb8a80303d85ecfb99dbd94e52c170755615d7398a6095039e3c511c9",
   "versions": {
     "torch": "2.9.1+cpu",
     "numpy": "2.3.5",
@@ -45,20 +45,20 @@
     "matplotlib": "3.10.7"
   },
   "code": {
-    "commit": "29d4d8f9eefadb2e806b8ccc5d2e3bc147a08d44",
-    "working_tree_dirty": false
+    "commit": "76e3c36f3fe9b77c0e6f479bd8dadd149ef952a6",
+    "working_tree_dirty": true
   },
-  "train_examples": 45040,
-  "validation_examples": 9746,
+  "train_examples": 49112,
+  "validation_examples": 10515,
   "test_used_for_selection": false,
   "source_sha256": {
-    "pipeline.py": "edbae3090c52baa7fbd9c1a8032e3e61ccf83439ddbaaa399d8968cf51527cbd",
-    "model.py": "793a2d0e53a3bb90a2b2cb1b41f0c57efc67f05baad95804b6f1683bccec3514",
+    "pipeline.py": "3d32025db2fc18fca8c5c8bae66f0ee9b009dcf53357109d63049d1994f488f4",
+    "model.py": "4e58e8ba82d4ceea1cd2c0d9cfcceedf61f6271d800504b6ae01b12172e08538",
     "config.json": "6a98a7b502b22b1e090ad65a826ef93635665ee7b664ed9ce1a57ebfc224662e"
   },
   "source_hash_line_endings": "LF",
   "cpu_threads": 2,
-  "best_epoch": 17,
-  "validation_mse": 0.04558671305822612,
-  "weights_sha256": "0939f48eafccbdc3ffed978bf5f6ac41fbca3444bc9632b1d66582fe3ca8c53e"
+  "best_epoch": 26,
+  "validation_mse": 0.01772013401477126,
+  "weights_sha256": "33bf8c513e7ad510f02ebfef5e881534ee8722a4cfeb04f21856457ba1f1ca49"
 }

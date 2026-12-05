@@ -1,0 +1,12 @@
+{
+  "forecast_origin": "2025-09-13T05:00:00-05:00",
+  "target_time": "2025-09-13T11:00:00+00:00",
+  "predicted_delays_minutes": [
+    0.22017861902713776,
+    0.26298221945762634,
+    0.2390049695968628
+  ],
+  "selected_light": "A",
+  "model_run_id": "20261205T202951Z-500bc60f",
+  "model_name": "mlp"
+}

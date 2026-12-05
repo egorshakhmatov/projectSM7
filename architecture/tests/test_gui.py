@@ -28,13 +28,7 @@ def sample_report():
             'B': {'selected_examples': 3500, 'correct_choice_rate': .5, 'mean_extra_delay_minutes': .08},
             'C': {'selected_examples': 1852, 'correct_choice_rate': .55, 'mean_extra_delay_minutes': .1},
         }
-    groups = {name: copy.deepcopy(pair) for name in ('all', 'observed_proxy', 'synthetic')}
-    for stats in groups['observed_proxy'].values():
-        stats['examples'] = 2784
-    groups['observed_proxy']['gru']['mae_minutes']['A'] = 0.14756
-    for stats in groups['synthetic'].values():
-        stats['examples'] = 7068
-    return {'groups': groups}
+    return {'groups': {'all':pair}}
 
 
 class EvaluationPresentationChecks(unittest.TestCase):
@@ -86,20 +80,12 @@ class EvaluationWindowChecks(unittest.TestCase):
     def table_values(self):
         return [self.app.metrics_table.item(item, 'values') for item in self.app.metrics_table.get_children()]
 
-    def test_source_selection_and_repeated_report_replace_rows(self):
+    def test_no_origin_selector_and_repeated_report_replace_rows(self):
+        self.assertFalse(hasattr(self.app,'group_selector'))
         self.app.show_evaluation(self.report)
-        self.app.group_selector.current(self.app.metric_groups.index('observed_proxy'))
-        self.app.group_selector.event_generate('<<ComboboxSelected>>')
-        self.window.update()
-        self.assertEqual(self.table_values()[0][1], '2 784')
-        self.assertEqual(self.table_values()[1][1], '8,85')
-        self.app.group_selector.current(self.app.metric_groups.index('synthetic'))
-        self.app.group_selector.event_generate('<<ComboboxSelected>>')
-        self.window.update()
-        self.assertEqual(self.table_values()[0][1], '7 068')
         self.app.show_evaluation(self.report)
-        self.assertEqual(len(self.table_values()), 9)
-        self.assertEqual(self.table_values()[0][1], '9 852')
+        self.assertEqual(len(self.table_values()),9)
+        self.assertEqual(self.table_values()[0][1],'9 852')
 
     def test_evaluate_button_delivers_table_on_main_thread(self):
         for group in self.report['groups'].values():
@@ -132,13 +118,12 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(self.app.tabs.select(), str(self.app.log_tab))
         self.assertIn('Не найдена модель', self.app.text.get('1.0', 'end'))
 
-    def test_matrix_button_opens_last_result_with_selected_group(self):
+    def test_matrix_button_opens_whole_test(self):
         self.assertTrue(self.app.matrix_button.instate(['disabled']))
         self.app.show_evaluation(self.report)
-        self.app.group_selector.current(self.app.metric_groups.index('observed_proxy'))
         with patch('direction_matrices.open_direction_matrices') as opener:
             self.app.matrix_button.invoke()
-        opener.assert_called_once_with(self.window,self.report,initial_group='observed_proxy')
+        opener.assert_called_once_with(self.window,self.report)
         self.assertFalse(any(row[0].startswith(('Рекомендаций','Верный выбор A','Верный выбор B','Верный выбор C')) for row in self.table_values()))
 
 

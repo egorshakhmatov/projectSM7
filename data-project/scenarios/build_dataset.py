@@ -1,0 +1,244 @@
+"""One reproducible scenario series; calibrate on train, preserve the CSV calendar."""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+from collections import Counter
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+HERE = Path(__file__).resolve().parent
+DELAYS = ['delay_A', 'delay_B', 'delay_C']
+FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
+SEED = 20261205
+MONTH_DEMAND = [1.05, 1.03, 1.0, 1.0, .97, .88, .82, .86, 1.02, 1.04, 1.08, 1.18]
+
+
+def read(path):
+    with Path(path).open(encoding='utf-8-sig', newline='') as stream:
+        return list(csv.DictReader(stream))
+
+
+def digest(path):
+    return hashlib.sha256(Path(path).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
+
+
+def calendar_digest(rows):
+    text = '\n'.join('|'.join(r[k] for k in ['timestamp','is_holiday','is_weekend','split']) for r in rows)
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def fit_profile(rows):
+    # Split selection happens before any statistic is computed.
+    train = [r for r in rows if r['split'] == 'train']
+    times = [datetime.fromisoformat(r['timestamp']) for r in train]
+    values = np.array([[float(r[k]) for k in DELAYS] for r in train])
+    profile, spread, counts = np.zeros((2,24,3)), np.zeros((2,24,3)), np.zeros((2,24),dtype=int)
+    for weekend in range(2):
+        for hour in range(24):
+            mask = [int(t.weekday()>=5)==weekend and min((t.hour-hour)%24,(hour-t.hour)%24)<=1 for t in times]
+            sample = values[mask]
+            counts[weekend,hour] = len(sample)
+            if len(sample):
+                profile[weekend,hour] = np.median(sample,axis=0)
+                q25,q75 = np.quantile(sample,[.25,.75],axis=0)
+                spread[weekend,hour] = np.maximum(.025,(q75-q25)/1.349)
+    base = np.array([profile[int(t.weekday()>=5),t.hour] for t in times])
+    scale = np.array([spread[int(t.weekday()>=5),t.hour] for t in times])
+    residual = np.clip((values-base)/np.maximum(scale,.025),-4,4)
+    corr = np.corrcoef(residual.T)
+    pairs = [i for i in range(1,len(times)) if times[i]-times[i-1] == timedelta(minutes=15)]
+    phi = [float(np.corrcoef(residual[np.array(pairs)-1,j],residual[pairs,j])[0,1]) for j in range(3)]
+    return dict(rows=len(train), median=profile.tolist(), scale=spread.tolist(), counts=counts.tolist(),
+                residual_correlation=corr.tolist(), lag1=phi)
+
+
+def calibrate(old_path, new_path):
+    old, new = fit_profile(read(old_path)), fit_profile(read(new_path))
+    # Sparse/missing Aarhus night hours retain the existing profile.
+    weight = .45*np.minimum(1,np.asarray(new['counts'])/40)[...,None]
+    median = (1-weight)*np.asarray(old['median'])+weight*np.asarray(new['median'])
+    scale = (1-weight)*np.asarray(old['scale'])+weight*np.asarray(new['scale'])
+    corr = .55*np.asarray(old['residual_correlation'])+.45*np.asarray(new['residual_correlation'])
+    corr = .9*corr+.1*np.eye(3)
+    phi = np.clip(.55*np.array(old['lag1'])+.45*np.array(new['lag1']),.65,.93)
+    result = dict(version=1, seed=SEED, fit_scope='train only from both inputs',
+                  input_sha256_lf={'previous_sm7':digest(old_path),'aarhus':digest(new_path)},
+                  train_rows={'previous_sm7':old['rows'],'aarhus':new['rows']},
+                  aarhus_max_weight=.45, aarhus_hour_weight=weight[:,:,0].tolist(),
+                  median=median.tolist(), scale=scale.tolist(),
+                  residual_correlation=corr.tolist(), lag1=phi.tolist())
+    (HERE/'calibration.json').write_text(json.dumps(result,indent=2)+'\n',encoding='utf-8')
+    return result
+
+
+def pulses(day, holiday_dates):
+    """Departure/return dates include adjoining weekends and travel bridge days."""
+    first, last = day-timedelta(days=8), day+timedelta(days=8)
+    free = {first+timedelta(days=i) for i in range((last-first).days+1)
+            if (first+timedelta(days=i)).weekday() >= 5}
+    for h in holiday_dates:
+        free.add(h)
+        # A travel assumption; existing is_holiday flags are never changed.
+        if h.weekday()==1:
+            free.add(h-timedelta(days=1))
+        if h.weekday()==3:
+            free.add(h+timedelta(days=1))
+    if day not in free:
+        return None
+    begin=end=day
+    while begin-timedelta(days=1) in free:
+        begin-=timedelta(days=1)
+    while end+timedelta(days=1) in free:
+        end+=timedelta(days=1)
+    return begin,end,any(begin<=h<=end for h in holiday_dates)
+
+
+def context_for_days(days, holiday_dates, rng):
+    context={}
+    for day in days:
+        balanced = bool(rng.random()<.35)
+        weights = np.ones(3) if balanced else np.clip(rng.dirichlet([6,6,6])*3,.45,1.8)
+        context[day] = {'balanced':balanced,'weights':weights,'volume':float(rng.lognormal(-.012,.12)),
+                        'departure':0.,'return':0.,'holiday':day in holiday_dates}
+    # Find unique non-working blocks; a Wednesday holiday is a one-day block.
+    blocks=set()
+    for day in days:
+        block=pulses(day,holiday_dates)
+        if block:
+            blocks.add(block)
+    for begin,end,holiday in blocks:
+        strength=1.5 if holiday else 1.
+        departure=begin-timedelta(days=1)
+        if departure in context:
+            context[departure]['departure']=strength
+        if end in context:
+            context[end]['return']=strength
+    return context
+
+
+def advance_queue(queue, blocked, rate, recovery, background, activity):
+    """Accumulate while blocked, then discharge gradually after clearance."""
+    growth=queue+rate*(.25+activity)*(.7+background)
+    discharge=np.maximum(0,queue*np.exp(-1/recovery)-.025)
+    return np.where(blocked,growth,discharge)
+
+
+def generate(rows, calibration, seed=SEED):
+    rng=np.random.default_rng(seed)
+    stamps=[datetime.fromisoformat(r['timestamp']) for r in rows]
+    days=sorted({t.date() for t in stamps})
+    holiday_dates={t.date() for t,r in zip(stamps,rows) if r['is_holiday']=='1'}
+    # Travel can start before the next New Year, beyond the final row of the file.
+    for year in range(min(days).year,max(days).year+2):
+        holiday_dates.add(date(year,1,1))
+    context=context_for_days(days,holiday_dates,rng)
+    profile=np.array(calibration['median']); scale=np.array(calibration['scale'])
+    chol=np.linalg.cholesky(np.array(calibration['residual_correlation']))
+    phi=np.array(calibration['lag1']); noise=np.zeros(3); queue=np.zeros(3)
+    blocked_until=np.zeros(3,dtype=int); incident_rate=np.zeros(3); recovery=np.ones(3)*4
+    load=np.ones(3); weather_until=-1; weather_start=-1; weather='dry'; strength=0.
+    weather_events=[]; accidents=[]; result=[]; weather_counts=Counter()
+    for i,(t,row) in enumerate(zip(stamps,rows)):
+        hour=t.hour+t.minute/60; day=t.date(); info=context[day]; weekend=int(t.weekday()>=5)
+        fraction=(hour%1); h=t.hour
+        base=(1-fraction)*profile[weekend,h]+fraction*profile[weekend,(h+1)%24]
+        width=(1-fraction)*scale[weekend,h]+fraction*scale[weekend,(h+1)%24]
+        if info['balanced']:
+            base=.55*base+.45*base.mean()
+        load=.92*load+.08*np.asarray(info['weights'])
+        daily=info['volume']; season=MONTH_DEMAND[t.month-1]
+        morning=np.exp(-.5*((hour-7.8)/1.3)**2)
+        evening=np.exp(-.5*((hour-17.3)/1.8)**2)
+        activity=.12+.88*min(1.,np.exp(-.5*((hour-13)/5)**2))
+        commute=1+.22*(morning*np.array([1.2,.7,1])+evening*np.array([.7,1.2,1]))*(not weekend)
+        if info['holiday']:
+            daily*=.72
+        # Persistent weather episodes, including slow entry/exit. Not historical weather.
+        if i>=weather_until:
+            weather='dry';strength=0.
+            if rng.random()<.009:
+                winter=t.month in (11,12,1,2,3)
+                weather=str(rng.choice(['rain','snow','fog'],p=[.48,.37,.15] if winter else [.85,0,.15]))
+                duration=int(rng.integers(8,73) if weather=='snow' else rng.integers(4,49))
+                weather_start=i;weather_until=i+duration;strength=float(rng.uniform(.5,1))
+                weather_events.append(dict(start=row['timestamp'],kind=weather,duration_minutes=duration*15))
+        envelope=min(1.,(i-weather_start+1)/3,(weather_until-i)/3) if weather!='dry' else 0.
+        severity=max(0.,envelope)*strength
+        weather_counts[weather]+=1
+        capacity_effect={'dry':0.,'rain':.22,'snow':.55,'fog':.18}[weather]*severity
+        demand_reduction={'dry':0.,'rain':.04,'snow':.12,'fog':.03}[weather]*severity
+        season*=1-demand_reduction
+        departures=info['departure']*np.exp(-.5*((hour-17.7)/2.1)**2)
+        returns=info['return']*np.exp(-.5*((hour-18.2)/2.2)**2)
+        # Residential/outbound A/C and inbound B are scenario roles, not a measured road classification.
+        travel_pressure=.24*departures*np.array([1.4,.65,1.1])+.28*returns*np.array([.65,1.4,1.1])
+        nearest=min(abs((hday-day).days) for hday in holiday_dates)
+        anticipation=max(0.,1-nearest/4)*np.exp(-.5*((hour-16)/3.2)**2)*.08
+        shopping=(max(0.,(day.day-14)/17)*.13*np.exp(-.5*((hour-16)/3.4)**2)) if t.month==12 else 0.
+        # Student innovations preserve heavier tails; shared covariance and AR persistence
+        # keep spatial and temporal dependence rather than independent row noise.
+        innovation=(rng.standard_t(5,3)/np.sqrt(5/3))@chol.T
+        noise=phi*noise+np.sqrt(1-phi**2)*innovation
+        background=np.maximum(0,base*season*daily*load*commute+width*.50*noise)
+        background=background*(1+capacity_effect)+travel_pressure+anticipation+shopping
+        risk=.0016*(.25+.75*activity)*(1+2*capacity_effect)
+        if rng.random()<risk:
+            direction=int(rng.choice(3,p=load/load.sum()))
+            duration=int(np.clip(np.round(rng.lognormal(np.log(5),.55)),2,20))
+            blocked_until[direction]=max(blocked_until[direction],i+duration)
+            incident_rate[direction]=float(rng.uniform(.18,.65))
+            recovery[direction]=float(rng.uniform(2,8))
+            accidents.append(dict(start=row['timestamp'],direction='ABC'[direction],
+                                  clearance_minutes=duration*15,recovery_time_constant_minutes=round(recovery[direction]*15,2)))
+        queue=advance_queue(queue,i<blocked_until,incident_rate,recovery,background,activity)
+        spillover=.07*(queue.sum()-queue)
+        values=np.maximum(0,background+queue+spillover)
+        result.append({**row,**{key:f'{float(v):.6f}' for key,v in zip(DELAYS,values)}})
+    report=dict(seed=seed,weather_episodes=weather_events,accidents=accidents,
+                weather_quarter_hours=dict(weather_counts),
+                balanced_days=sum(v['balanced'] for v in context.values()),
+                unequal_days=sum(not v['balanced'] for v in context.values()),
+                departure_days=sum(v['departure']>0 for v in context.values()),
+                return_days=sum(v['return']>0 for v in context.values()),
+                monthly_demand_multipliers=MONTH_DEMAND,
+                note='Scenario assumptions, not an archive of actual crashes or weather; not model input features.')
+    return result,report
+
+
+def build(calibration, output=ROOT):
+    rows=read(ROOT/'traffic_delays.csv')
+    before=calendar_digest(rows)
+    result,report=generate(rows,calibration)
+    assert before==calendar_digest(result)
+    path=Path(output);path.mkdir(parents=True,exist_ok=True)
+    with (path/'traffic_delays.csv').open('w',encoding='utf-8',newline='') as stream:
+        writer=csv.DictWriter(stream,fieldnames=FIELDS,lineterminator='\n');writer.writeheader();writer.writerows(result)
+    counts=Counter(r['split'] for r in result)
+    metadata=dict(schema_version=2,dataset_kind='unified_calibrated_scenario',rows=len(result),
+                  csv_sha256_lf=digest(path/'traffic_delays.csv'),calendar_sha256=before,
+                  window_counts={s:n-11 for s,n in counts.items()},seed=SEED,
+                  calibration_sha256=digest(HERE/'calibration.json'),
+                  methodology='scenarios/README.md',calendar='Existing America/Chicago timestamps and US holiday/weekend flags unchanged')
+    (path/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')
+    (HERE/'scenario_report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    print(json.dumps(dict(rows=len(result),window_counts=metadata['window_counts'],
+                         accidents=len(report['accidents']),weather_episodes=len(report['weather_episodes']),
+                         calendar_unchanged=True),indent=2))
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--calibrate-from',type=Path)
+    parser.add_argument('--aarhus',type=Path)
+    parser.add_argument('--output',type=Path,default=ROOT)
+    args=parser.parse_args()
+    if bool(args.calibrate_from)!=bool(args.aarhus):
+        parser.error('Both --calibrate-from and --aarhus are required to recalibrate.')
+    calibration=calibrate(args.calibrate_from,args.aarhus) if args.calibrate_from else json.loads((HERE/'calibration.json').read_text())
+    build(calibration,args.output)

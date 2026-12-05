@@ -176,8 +176,8 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
     provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
     report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
-    x_train, y_train, _ = load_split('train')
-    x_val, y_val, _ = load_split('validation')
+    x_train, y_train = load_split('train')
+    x_val, y_val = load_split('validation')
     make_dataset = lambda x, y: TensorDataset(torch.tensor(np.asarray(x), dtype=torch.float32), torch.tensor(np.asarray(y), dtype=torch.float32))
     train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
                               drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
@@ -252,8 +252,8 @@ def _train_arima(progress, cancel, output_directory):
     dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
     provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
     report('ARIMA: загрузка train и validation; test не используется для выбора порядка.')
-    x_train, _, _ = load_split('train')
-    x_val, y_val, _ = load_split('validation')
+    x_train, _ = load_split('train')
+    x_val, y_val = load_split('validation')
     model, selection = fit_arima(x_train, x_val, y_val, report, cancel)
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     metadata = {
@@ -358,29 +358,26 @@ def evaluate(model_directory=None, output_directory=None, progress=None, model_n
     if csv_digest(DATA / 'traffic_delays.csv') != metadata['csv_sha256_lf']:
         raise ValueError('Набор данных отличается от использованного при обучении.')
     if not text_digest_matches(metadata['provenance_sha256'], (DATA / 'provenance.json').read_bytes()):
-        raise ValueError('Изменилась карта происхождения обучающего набора.')
+        raise ValueError('Изменилось описание обучающего набора.')
     report('Оценка на отложенных тестовых окнах.')
-    x, y, sources = load_split('test')
+    x, y = load_split('test')
     actual = np.asarray(y, dtype=np.float64)
     predictions = forecast_array(model, x)
     baseline = np.asarray(x, dtype=np.float64)[:, -1, :]
-    sources = np.asarray(sources)
-    groups = {'all': np.ones(len(y), dtype=bool), **{source: sources == source for source in sorted(set(sources.tolist()))}}
     result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
-              'groups': {name: {model_name: metrics(actual[mask], predictions[mask]), 'baseline': metrics(actual[mask], baseline[mask])}
-                         for name, mask in groups.items() if mask.any()}}
-    rows, labels = load_data()
-    origins = [i for i in valid_origins(rows, labels) if rows[i]['split'] == 'test']
+              'groups': {'all': {model_name: metrics(actual, predictions), 'baseline': metrics(actual, baseline)}}}
+    rows = load_data()
+    origins = [i for i in valid_origins(rows) if rows[i]['split'] == 'test']
     if len(origins) != len(y):
         raise ValueError('Не совпало число временных меток и тестовых примеров.')
     import io
     stream = io.StringIO(newline='')
-    fields = ['forecast_origin', 'target_time', 'source'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
+    fields = ['forecast_origin', 'target_time'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
     writer = csv.DictWriter(stream, fieldnames=fields)
     writer.writeheader()
     for index, origin in enumerate(origins):
         chosen, base_choice = int(predictions[index].argmin()), int(baseline[index].argmin())
-        record = {'forecast_origin': rows[origin]['timestamp'], 'target_time': rows[origin+4]['timestamp'], 'source': sources[index],
+        record = {'forecast_origin': rows[origin]['timestamp'], 'target_time': rows[origin+4]['timestamp'],
                   'model_choice': 'ABC'[chosen], 'baseline_choice': 'ABC'[base_choice],
                   'model_extra_delay': float(actual[index, chosen]-actual[index].min()),
                   'baseline_extra_delay': float(actual[index, base_choice]-actual[index].min())}
@@ -449,8 +446,8 @@ def predict(csv_path=None, at=None, model_directory=None, output_path=None, mode
 
 
 def make_control_example(model_directory=None):
-    rows, labels = load_data()
-    origin = next(i for i in valid_origins(rows, labels) if rows[i]['split'] == 'test')
+    rows = load_data()
+    origin = next(i for i in valid_origins(rows) if rows[i]['split'] == 'test')
     import io
     stream = io.StringIO(newline='')
     writer = csv.DictWriter(stream, fieldnames=['timestamp', *DELAYS])

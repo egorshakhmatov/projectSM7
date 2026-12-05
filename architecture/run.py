@@ -102,8 +102,8 @@ def run_data_command(argv: list[str]) -> int:
     else:
         summary = {}
         for split in COUNTS:
-            X, y, sources = load_split(split, args.directory)
-            summary[split] = {"X_shape": [len(X), 8, 3], "y_shape": [len(y), 3], "windows": len(sources)}
+            X, y = load_split(split, args.directory)
+            summary[split] = {"X_shape": [len(X), 8, 3], "y_shape": [len(y), 3], "windows": len(X)}
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 

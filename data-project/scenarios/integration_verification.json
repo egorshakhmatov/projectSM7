@@ -1,0 +1,31 @@
+{
+  "comparison_id": "20261205T203129Z-33950188",
+  "groups": [
+    "all"
+  ],
+  "prediction_csv_has_source_column": false,
+  "ui_origin_selector_removed": true,
+  "real_report_and_matrix_button_checked": true,
+  "models": {
+    "gru": {
+      "rows": 10516,
+      "csv_metrics_recomputed": true,
+      "metadata_matches_current_data": true
+    },
+    "tcn": {
+      "rows": 10516,
+      "csv_metrics_recomputed": true,
+      "metadata_matches_current_data": true
+    },
+    "mlp": {
+      "rows": 10516,
+      "csv_metrics_recomputed": true,
+      "metadata_matches_current_data": true
+    },
+    "arima": {
+      "rows": 10516,
+      "csv_metrics_recomputed": true,
+      "metadata_matches_current_data": true
+    }
+  }
+}
