@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import calendar
 import csv
 import hashlib
 import json
@@ -16,7 +17,27 @@ HERE = Path(__file__).resolve().parent
 DELAYS = ['delay_A', 'delay_B', 'delay_C']
 FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
 SEED = 20261205
+SCENARIO_VERSION = 2
+BALANCED_DAY_PROBABILITY = .02
 MONTH_DEMAND = [1.05, 1.03, 1.0, 1.0, .97, .88, .82, .86, 1.02, 1.04, 1.08, 1.18]
+SEASONS = ('winter', 'spring', 'summer', 'autumn')
+MONTH_SEASON = np.eye(4)[[0,0,1,1,1,2,2,2,3,3,3,0]]
+
+
+def seasonal_context(t):
+    """Interpolate between monthly midpoints, including leap years and December."""
+    fraction=(t.day-1+(t.hour+t.minute/60)/24)/calendar.monthrange(t.year,t.month)[1]
+    position=t.month-1+fraction-.5
+    index=int(np.floor(position));alpha=position-index
+    def blend(values):
+        return (1-alpha)*np.asarray(values[index%12])+alpha*np.asarray(values[(index+1)%12])
+    weights=blend(MONTH_SEASON)
+    return dict(weights=weights,demand=float(blend(MONTH_DEMAND)),
+                commute_gain=float(weights @ np.array([1.12,1.04,.72,1.18])),
+                rush_width=float(weights @ np.array([1.15,1.,.95,1.10])),
+                spring_capacity_loss=float(blend([0,0,.09,.06,.02,0,0,0,0,0,0,0])),
+                twilight_penalty=float(blend([.05,.05,.02,0,0,0,0,0,.01,.04,.07,.07])),
+                summer_leisure=float(weights[2]))
 
 
 def read(path):
@@ -102,8 +123,14 @@ def pulses(day, holiday_dates):
 def context_for_days(days, holiday_dates, rng):
     context={}
     for day in days:
-        balanced = bool(rng.random()<.35)
-        weights = np.ones(3) if balanced else np.clip(rng.dirichlet([6,6,6])*3,.45,1.8)
+        balanced = bool(rng.random()<BALANCED_DAY_PROBABILITY)
+        if balanced:
+            weights=np.ones(3)
+        else:
+            # Sum is exactly three. Even the least contrasted draw has max/min>=1.8;
+            # a Dirichlet draw could accidentally produce many near-uniform days.
+            high=float(rng.uniform(1.35,1.8));low=float(rng.uniform(.35,.75))
+            weights=rng.permutation([high,low,3-high-low])
         context[day] = {'balanced':balanced,'weights':weights,'volume':float(rng.lognormal(-.012,.12)),
                         'departure':0.,'return':0.,'holiday':day in holiday_dates}
     # Find unique non-working blocks; a Wednesday holiday is a one-day block.
@@ -129,21 +156,33 @@ def advance_queue(queue, blocked, rate, recovery, background, activity):
     return np.where(blocked,growth,discharge)
 
 
+def draw_accident(rng, risk, load):
+    """Bernoulli event per 15-minute step, not a calendar or a fixed quota."""
+    if rng.random()>=risk:
+        return None
+    return dict(direction=int(rng.choice(3,p=load/load.sum())),
+                duration=int(np.clip(np.round(rng.lognormal(np.log(5),.55)),2,20)),
+                rate=float(rng.uniform(.18,.65)),recovery=float(rng.uniform(2,8)))
+
+
 def generate(rows, calibration, seed=SEED):
-    rng=np.random.default_rng(seed)
+    # Changing daily load must not redraw weather or consume the noise/event stream.
+    streams=np.random.SeedSequence(seed).spawn(4)
+    day_rng,weather_rng,noise_rng,accident_rng=[np.random.default_rng(s) for s in streams]
     stamps=[datetime.fromisoformat(r['timestamp']) for r in rows]
     days=sorted({t.date() for t in stamps})
     holiday_dates={t.date() for t,r in zip(stamps,rows) if r['is_holiday']=='1'}
     # Travel can start before the next New Year, beyond the final row of the file.
     for year in range(min(days).year,max(days).year+2):
         holiday_dates.add(date(year,1,1))
-    context=context_for_days(days,holiday_dates,rng)
+    context=context_for_days(days,holiday_dates,day_rng)
     profile=np.array(calibration['median']); scale=np.array(calibration['scale'])
     chol=np.linalg.cholesky(np.array(calibration['residual_correlation']))
     phi=np.array(calibration['lag1']); noise=np.zeros(3); queue=np.zeros(3)
     blocked_until=np.zeros(3,dtype=int); incident_rate=np.zeros(3); recovery=np.ones(3)*4
     load=np.ones(3); weather_until=-1; weather_start=-1; weather='dry'; strength=0.
     weather_events=[]; accidents=[]; result=[]; weather_counts=Counter()
+    near_uniform_steps=0;season_totals=np.zeros(4)
     for i,(t,row) in enumerate(zip(stamps,rows)):
         hour=t.hour+t.minute/60; day=t.date(); info=context[day]; weekend=int(t.weekday()>=5)
         fraction=(hour%1); h=t.hour
@@ -152,21 +191,23 @@ def generate(rows, calibration, seed=SEED):
         if info['balanced']:
             base=.55*base+.45*base.mean()
         load=.92*load+.08*np.asarray(info['weights'])
-        daily=info['volume']; season=MONTH_DEMAND[t.month-1]
-        morning=np.exp(-.5*((hour-7.8)/1.3)**2)
-        evening=np.exp(-.5*((hour-17.3)/1.8)**2)
+        seasonal=seasonal_context(t);season_totals+=seasonal['weights']
+        daily=info['volume']; season=seasonal['demand']
+        near_uniform_steps+=int(load.max()/load.min()<=1.15)
+        morning=np.exp(-.5*((hour-7.8)/(1.3*seasonal['rush_width']))**2)
+        evening=np.exp(-.5*((hour-17.3)/(1.8*seasonal['rush_width']))**2)
         activity=.12+.88*min(1.,np.exp(-.5*((hour-13)/5)**2))
-        commute=1+.22*(morning*np.array([1.2,.7,1])+evening*np.array([.7,1.2,1]))*(not weekend)
+        commute=1+.22*seasonal['commute_gain']*(morning*np.array([1.2,.7,1])+evening*np.array([.7,1.2,1]))*(not weekend)
         if info['holiday']:
             daily*=.72
         # Persistent weather episodes, including slow entry/exit. Not historical weather.
         if i>=weather_until:
             weather='dry';strength=0.
-            if rng.random()<.009:
+            if weather_rng.random()<.009:
                 winter=t.month in (11,12,1,2,3)
-                weather=str(rng.choice(['rain','snow','fog'],p=[.48,.37,.15] if winter else [.85,0,.15]))
-                duration=int(rng.integers(8,73) if weather=='snow' else rng.integers(4,49))
-                weather_start=i;weather_until=i+duration;strength=float(rng.uniform(.5,1))
+                weather=str(weather_rng.choice(['rain','snow','fog'],p=[.48,.37,.15] if winter else [.85,0,.15]))
+                duration=int(weather_rng.integers(8,73) if weather=='snow' else weather_rng.integers(4,49))
+                weather_start=i;weather_until=i+duration;strength=float(weather_rng.uniform(.5,1))
                 weather_events.append(dict(start=row['timestamp'],kind=weather,duration_minutes=duration*15))
         envelope=min(1.,(i-weather_start+1)/3,(weather_until-i)/3) if weather!='dry' else 0.
         severity=max(0.,envelope)*strength
@@ -183,27 +224,39 @@ def generate(rows, calibration, seed=SEED):
         shopping=(max(0.,(day.day-14)/17)*.13*np.exp(-.5*((hour-16)/3.4)**2)) if t.month==12 else 0.
         # Student innovations preserve heavier tails; shared covariance and AR persistence
         # keep spatial and temporal dependence rather than independent row noise.
-        innovation=(rng.standard_t(5,3)/np.sqrt(5/3))@chol.T
+        innovation=(noise_rng.standard_t(5,3)/np.sqrt(5/3))@chol.T
         noise=phi*noise+np.sqrt(1-phi**2)*innovation
         background=np.maximum(0,base*season*daily*load*commute+width*.50*noise)
+        twilight=np.exp(-.5*((hour-7.5)/1.1)**2)+np.exp(-.5*((hour-17)/1.4)**2)
+        background*= (1+seasonal['twilight_penalty']*twilight)/(1-seasonal['spring_capacity_loss'])
+        leisure=.10*seasonal['summer_leisure']*weekend*np.exp(-.5*((hour-14)/2.8)**2)
+        background+=leisure*load
         background=background*(1+capacity_effect)+travel_pressure+anticipation+shopping
         risk=.0016*(.25+.75*activity)*(1+2*capacity_effect)
-        if rng.random()<risk:
-            direction=int(rng.choice(3,p=load/load.sum()))
-            duration=int(np.clip(np.round(rng.lognormal(np.log(5),.55)),2,20))
+        event=draw_accident(accident_rng,risk,load)
+        if event is not None:
+            direction=event['direction'];duration=event['duration']
             blocked_until[direction]=max(blocked_until[direction],i+duration)
-            incident_rate[direction]=float(rng.uniform(.18,.65))
-            recovery[direction]=float(rng.uniform(2,8))
+            incident_rate[direction]=event['rate'];recovery[direction]=event['recovery']
             accidents.append(dict(start=row['timestamp'],direction='ABC'[direction],
                                   clearance_minutes=duration*15,recovery_time_constant_minutes=round(recovery[direction]*15,2)))
         queue=advance_queue(queue,i<blocked_until,incident_rate,recovery,background,activity)
         spillover=.07*(queue.sum()-queue)
         values=np.maximum(0,background+queue+spillover)
         result.append({**row,**{key:f'{float(v):.6f}' for key,v in zip(DELAYS,values)}})
-    report=dict(seed=seed,weather_episodes=weather_events,accidents=accidents,
+    report=dict(seed=seed,scenario_version=SCENARIO_VERSION,
+                random_streams={'days':[0],'weather':[1],'noise':[2],'accidents':[3]},
+                weather_model_version=1,weather_episodes=weather_events,accidents=accidents,
                 weather_quarter_hours=dict(weather_counts),
                 balanced_days=sum(v['balanced'] for v in context.values()),
                 unequal_days=sum(not v['balanced'] for v in context.values()),
+                balanced_day_probability=BALANCED_DAY_PROBABILITY,
+                unequal_day_minimum_weight_ratio=1.8,
+                near_uniform_flow_ratio_threshold=1.15,
+                near_uniform_flow_quarter_hours=near_uniform_steps,
+                near_uniform_flow_fraction=near_uniform_steps/len(rows),
+                season_equivalent_quarter_hours=dict(zip(SEASONS,season_totals.tolist())),
+                seasonal_transition='linear interpolation between monthly midpoints',
                 departure_days=sum(v['departure']>0 for v in context.values()),
                 return_days=sum(v['return']>0 for v in context.values()),
                 monthly_demand_multipliers=MONTH_DEMAND,
@@ -221,6 +274,7 @@ def build(calibration, output=ROOT):
         writer=csv.DictWriter(stream,fieldnames=FIELDS,lineterminator='\n');writer.writeheader();writer.writerows(result)
     counts=Counter(r['split'] for r in result)
     metadata=dict(schema_version=2,dataset_kind='unified_calibrated_scenario',rows=len(result),
+                  scenario_version=SCENARIO_VERSION,builder_sha256_lf=digest(__file__),
                   csv_sha256_lf=digest(path/'traffic_delays.csv'),calendar_sha256=before,
                   window_counts={s:n-11 for s,n in counts.items()},seed=SEED,
                   calibration_sha256=digest(HERE/'calibration.json'),

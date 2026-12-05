@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261205T202816Z-65209130",
-  "created_at_utc": "2026-12-05T20:28:16.689502+00:00",
+  "run_id": "20261205T210739Z-799046f0",
+  "created_at_utc": "2026-12-05T21:07:39.379696+00:00",
   "input": {
     "window_size": 8,
     "feature_names": [
@@ -36,8 +36,8 @@
     "early_stopping_patience": 5,
     "checkpoint_selection": "minimum_validation_loss_earliest_tie"
   },
-  "csv_sha256_lf": "1510c65639005e41c45983bdc812469b056dfbe4eb938afddfa15387dfb955f8",
-  "provenance_sha256": "a8ae600cb8a80303d85ecfb99dbd94e52c170755615d7398a6095039e3c511c9",
+  "csv_sha256_lf": "504b09d32eefe55de057baff9832278def158082e23389790876a72941b3a2a0",
+  "provenance_sha256": "bef7738781855670c902d8f263c11d87512ae02fec9eb7959a5ce6ac70358509",
   "versions": {
     "torch": "2.9.1+cpu",
     "numpy": "2.3.5",
@@ -45,7 +45,7 @@
     "matplotlib": "3.10.7"
   },
   "code": {
-    "commit": "76e3c36f3fe9b77c0e6f479bd8dadd149ef952a6",
+    "commit": "4ff0a648c26b1c921b4e42e48b50b14832ace012",
     "working_tree_dirty": true
   },
   "train_examples": 49112,
@@ -58,7 +58,7 @@
   },
   "source_hash_line_endings": "LF",
   "cpu_threads": 2,
-  "best_epoch": 26,
-  "validation_mse": 0.01772013401477126,
-  "weights_sha256": "33bf8c513e7ad510f02ebfef5e881534ee8722a4cfeb04f21856457ba1f1ca49"
+  "best_epoch": 22,
+  "validation_mse": 0.022384920355758026,
+  "weights_sha256": "0334c35a2f783bb27dbf6752e229191823d9e55fd2c6303b3f3b900668a0995d"
 }

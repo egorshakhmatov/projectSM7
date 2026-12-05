@@ -1,12 +1,12 @@
 {
   "model_name": "tcn",
-  "run_id": "20261205T202909Z-bcfaf80f",
-  "best_epoch": 17,
-  "validation_mse": 0.0177798311192413,
-  "epochs": 22,
-  "seconds": 40.61,
+  "run_id": "20261205T210827Z-a6b7eb7d",
+  "best_epoch": 14,
+  "validation_mse": 0.02229042152240447,
+  "epochs": 19,
+  "seconds": 34.28,
   "model_directory": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\models\\tcn",
-  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\tcn\\runs\\20261205T202909Z-bcfaf80f\\training_history.json",
-  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\tcn\\runs\\20261205T202909Z-bcfaf80f\\learning_curve.png",
+  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\tcn\\runs\\20261205T210827Z-a6b7eb7d\\training_history.json",
+  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\tcn\\runs\\20261205T210827Z-a6b7eb7d\\learning_curve.png",
   "test_used_for_selection": false
 }

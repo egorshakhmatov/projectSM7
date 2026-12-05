@@ -2,7 +2,9 @@
   "schema_version": 2,
   "dataset_kind": "unified_calibrated_scenario",
   "rows": 70176,
-  "csv_sha256_lf": "1510c65639005e41c45983bdc812469b056dfbe4eb938afddfa15387dfb955f8",
+  "scenario_version": 2,
+  "builder_sha256_lf": "f5f9a51c337170a33ab171549c0fc7471a9737033f623734dd1f8ae43078adc2",
+  "csv_sha256_lf": "504b09d32eefe55de057baff9832278def158082e23389790876a72941b3a2a0",
   "calendar_sha256": "6379bf86075b229259959ddbc124ac815553a32c92411e58c0b7684a2c8679e8",
   "window_counts": {
     "train": 49112,

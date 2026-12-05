@@ -92,7 +92,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -PrepareOnly
 | [training_summary.json](results/training_summary.json) | Сводка поставляемого обучения; журнал и кривая потерь находятся в results/runs |
 | [График всего периода](results/delays_over_time.png), [подробный участок](results/delays_last_week.png) | Исходные задержки по полной дате и времени UTC |
 
-Все четыре модели переобучены на едином откалиброванном сценарном ряду. [Методика](../data-project/scenarios/README.md), [отчёт GRU](docs/experiment.md), [общее сравнение](docs/comparison-experiment.md), [сводные метрики](results/comparison/metrics.json). На 10 516 test-окнах верный выбор GRU / TCN / MLP / ARIMA: 52,91% / 52,50% / 53,23% / 52,64%. Метрики ошибок и выбора нужно оценивать отдельно: преимущество над последними значениями есть не по каждому критерию. Данные не являются фактической историей погоды или ДТП одного перекрёстка.
+Все четыре модели переобучены на едином откалиброванном сценарном ряду. [Методика](../data-project/scenarios/README.md), [отчёт GRU](docs/experiment.md), [общее сравнение](docs/comparison-experiment.md), [сводные метрики](results/comparison/metrics.json). На 10 516 test-окнах верный выбор GRU / TCN / MLP / ARIMA: 67,06% / 67,25% / 66,67% / 66,03%. Метрики ошибок и выбора нужно оценивать отдельно: выводы относятся к текущему сценарию. Данные не являются фактической историей погоды или ДТП одного перекрёстка.
 
 ## Документация и дальнейшие проверки
 
