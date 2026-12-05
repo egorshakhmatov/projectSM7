@@ -229,7 +229,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
         raise ValueError('Данные изменились во время обучения; модель не опубликована.')
     load_model(staged_models, model_name)
     from plotting import save_learning_curve
-    curve = save_learning_curve(history, run_dir / 'learning_curve.png')
+    curve = save_learning_curve(history, run_dir / 'learning_curve.png', model_name=model_name)
     weights, info = model_paths(staged_models)
     target_weights, target_info = model_paths(model_dir)
     atomic_bytes(target_weights, weights.read_bytes())

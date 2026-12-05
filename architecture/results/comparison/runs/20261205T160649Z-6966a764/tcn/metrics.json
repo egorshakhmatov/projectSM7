@@ -1,0 +1,192 @@
+{
+  "model_run_id": "20261205T160439Z-753d6038",
+  "csv_sha256_lf": "344064b1f6f514b0ce091afa9bdcf987e3f6e574c8c23563a8eeaba6ada27c9a",
+  "groups": {
+    "all": {
+      "tcn": {
+        "examples": 9852,
+        "mae_minutes": {
+          "A": 0.13196399926011604,
+          "B": 0.149497872875099,
+          "C": 0.11162692362842046
+        },
+        "correct_choice_rate": 0.5553187170117743,
+        "mean_extra_delay_minutes": 0.06682117336581406,
+        "by_direction": {
+          "A": {
+            "selected_examples": 467,
+            "mae_minutes": 0.13196399926011682,
+            "correct_choice_rate": 0.4411134903640257,
+            "mean_extra_delay_minutes": 0.08954197002141327
+          },
+          "B": {
+            "selected_examples": 3,
+            "mae_minutes": 0.14949787287509908,
+            "correct_choice_rate": 0.6666666666666666,
+            "mean_extra_delay_minutes": 0.0676
+          },
+          "C": {
+            "selected_examples": 9382,
+            "mae_minutes": 0.11162692362841944,
+            "correct_choice_rate": 0.560967810701343,
+            "mean_extra_delay_minutes": 0.06568997015561714
+          }
+        }
+      },
+      "baseline": {
+        "examples": 9852,
+        "mae_minutes": {
+          "A": 0.17041276898091628,
+          "B": 0.18153423670320673,
+          "C": 0.14459944173771802
+        },
+        "correct_choice_rate": 0.46741778319123023,
+        "mean_extra_delay_minutes": 0.09426812829882257,
+        "by_direction": {
+          "A": {
+            "selected_examples": 3286,
+            "mae_minutes": 0.1704127689809176,
+            "correct_choice_rate": 0.3606208155812538,
+            "mean_extra_delay_minutes": 0.11832836275106512
+          },
+          "B": {
+            "selected_examples": 1578,
+            "mae_minutes": 0.18153423670320745,
+            "correct_choice_rate": 0.302915082382763,
+            "mean_extra_delay_minutes": 0.16127553865652725
+          },
+          "C": {
+            "selected_examples": 4988,
+            "mae_minutes": 0.14459944173771822,
+            "correct_choice_rate": 0.5898155573376103,
+            "mean_extra_delay_minutes": 0.05721928628708902
+          }
+        }
+      }
+    },
+    "observed_proxy": {
+      "tcn": {
+        "examples": 2784,
+        "mae_minutes": {
+          "A": 0.1475381625586327,
+          "B": 0.1372493061723864,
+          "C": 0.13704424864013498
+        },
+        "correct_choice_rate": 0.6109913793103449,
+        "mean_extra_delay_minutes": 0.07497410201149425,
+        "by_direction": {
+          "A": {
+            "selected_examples": 88,
+            "mae_minutes": 0.14753816255863286,
+            "correct_choice_rate": 0.32954545454545453,
+            "mean_extra_delay_minutes": 0.15259318181818182
+          },
+          "B": {
+            "selected_examples": 1,
+            "mae_minutes": 0.13724930617238512,
+            "correct_choice_rate": 1.0,
+            "mean_extra_delay_minutes": 0.0
+          },
+          "C": {
+            "selected_examples": 2695,
+            "mae_minutes": 0.13704424864013479,
+            "correct_choice_rate": 0.6200371057513915,
+            "mean_extra_delay_minutes": 0.0724674211502783
+          }
+        }
+      },
+      "baseline": {
+        "examples": 2784,
+        "mae_minutes": {
+          "A": 0.19452744252873733,
+          "B": 0.15458890086207056,
+          "C": 0.17425959051724269
+        },
+        "correct_choice_rate": 0.5050287356321839,
+        "mean_extra_delay_minutes": 0.10092244971264368,
+        "by_direction": {
+          "A": {
+            "selected_examples": 923,
+            "mae_minutes": 0.19452744252873566,
+            "correct_choice_rate": 0.3380281690140845,
+            "mean_extra_delay_minutes": 0.14239989165763814
+          },
+          "B": {
+            "selected_examples": 310,
+            "mae_minutes": 0.15458890086206897,
+            "correct_choice_rate": 0.34838709677419355,
+            "mean_extra_delay_minutes": 0.1767125806451613
+          },
+          "C": {
+            "selected_examples": 1551,
+            "mae_minutes": 0.17425959051724138,
+            "correct_choice_rate": 0.63571889103804,
+            "mean_extra_delay_minutes": 0.06109097356544165
+          }
+        }
+      }
+    },
+    "synthetic": {
+      "tcn": {
+        "examples": 7068,
+        "mae_minutes": {
+          "A": 0.1258295240729259,
+          "B": 0.15432243565104103,
+          "C": 0.10161534569511209
+        },
+        "correct_choice_rate": 0.5333899264289756,
+        "mean_extra_delay_minutes": 0.06360983305036785,
+        "by_direction": {
+          "A": {
+            "selected_examples": 379,
+            "mae_minutes": 0.12582952407292547,
+            "correct_choice_rate": 0.46701846965699206,
+            "mean_extra_delay_minutes": 0.07490211081794196
+          },
+          "B": {
+            "selected_examples": 2,
+            "mae_minutes": 0.15432243565104067,
+            "correct_choice_rate": 0.5,
+            "mean_extra_delay_minutes": 0.10139999999999999
+          },
+          "C": {
+            "selected_examples": 6687,
+            "mae_minutes": 0.1016153456951122,
+            "correct_choice_rate": 0.5371616569463138,
+            "mean_extra_delay_minutes": 0.06295851652459997
+          }
+        }
+      },
+      "baseline": {
+        "examples": 7068,
+        "mae_minutes": {
+          "A": 0.16091428975664987,
+          "B": 0.19214767968307822,
+          "C": 0.13291666666666646
+        },
+        "correct_choice_rate": 0.4526032823995473,
+        "mean_extra_delay_minutes": 0.09164707130730051,
+        "by_direction": {
+          "A": {
+            "selected_examples": 2363,
+            "mae_minutes": 0.1609142897566497,
+            "correct_choice_rate": 0.36944561997460856,
+            "mean_extra_delay_minutes": 0.10892589928057554
+          },
+          "B": {
+            "selected_examples": 1268,
+            "mae_minutes": 0.19214767968307866,
+            "correct_choice_rate": 0.2917981072555205,
+            "mean_extra_delay_minutes": 0.1575014984227129
+          },
+          "C": {
+            "selected_examples": 3437,
+            "mae_minutes": 0.13291666666666668,
+            "correct_choice_rate": 0.5691009601396567,
+            "mean_extra_delay_minutes": 0.05547212685481525
+          }
+        }
+      }
+    }
+  }
+}

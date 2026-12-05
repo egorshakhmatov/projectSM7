@@ -46,6 +46,7 @@ GRU уменьшила MAE по всем трём направлениям. Вы
 - [Отчёт, настройки и результаты по источникам](architecture/docs/experiment.md).
 - [Точные метрики](architecture/results/metrics.json) и [все тестовые решения](architecture/results/test_predictions.csv).
 - [Общее сравнение четырёх моделей](architecture/results/comparison/metrics.json); CSV решений перечислены в поле prediction_files этого отчёта.
+- [Отчёт сравнения GRU, TCN, MLP и ARIMA](architecture/docs/comparison-experiment.md) с настройками и ограничениями интерпретации.
 - [График за весь период](architecture/results/delays_over_time.png) и [подробный участок](architecture/results/delays_last_week.png).
 
 ## Документы и структура

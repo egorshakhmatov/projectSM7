@@ -119,7 +119,7 @@ class Application:
             self.actions.append(button)
         for column in range(3): buttons.columnconfigure(column,weight=1)
         self.bar = ttk.Progressbar(frame,mode='indeterminate')
-        self.cancel_button = ttk.Button(frame,text='Остановить обучение после текущей эпохи',command=self.request_cancel,state='disabled')
+        self.cancel_button = ttk.Button(frame,text='Остановить обучение',command=self.request_cancel,state='disabled')
         ttk.Label(frame,text='Учебный набор: расчётные задержки по скоростям и синтетика. Даты и время показаны в UTC.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
         self.tabs = ttk.Notebook(frame)
         self.tabs.pack(fill='both',expand=True,pady=(12,0))
