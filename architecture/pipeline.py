@@ -314,6 +314,16 @@ def metrics(actual, predicted):
     selected = predicted.argmin(axis=1)
     minima = actual.min(axis=1)
     chosen_actual = actual[np.arange(len(actual)), selected]
+    # Rows are recommendations, columns are actual best directions (user's orientation).
+    # Keep both the canonical argmin and a tie-aware view whose diagonal agrees
+    # with our existing "any actual minimum is correct" decision metric.
+    canonical = actual.argmin(axis=1)
+    accepted = chosen_actual == minima
+    tie_aware = np.where(accepted, selected, canonical)
+    canonical_counts = np.zeros((3, 3), dtype=np.int64)
+    accepted_counts = np.zeros((3, 3), dtype=np.int64)
+    np.add.at(canonical_counts, (selected, canonical), 1)
+    np.add.at(accepted_counts, (selected, tie_aware), 1)
     by_direction = {}
     for index, direction in enumerate('ABC'):
         mask = selected == index
@@ -326,7 +336,14 @@ def metrics(actual, predicted):
         }
     return {'examples': len(actual), 'mae_minutes': dict(zip('ABC', np.abs(actual-predicted).mean(axis=0).tolist())),
             'correct_choice_rate': float(np.mean(chosen_actual == minima)),
-            'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima)), 'by_direction': by_direction}
+            'mean_extra_delay_minutes': float(np.mean(chosen_actual-minima)), 'by_direction': by_direction,
+            'direction_matrix': {
+                'labels': list('ABC'), 'rows': 'predicted', 'columns': 'actual',
+                'tie_aware_counts': accepted_counts.tolist(), 'canonical_counts': canonical_counts.tolist(),
+                'actual_tie_examples': int(np.sum((actual == minima[:, None]).sum(axis=1) > 1)),
+                'canonical_tie_break': 'first_minimum_A_B_C',
+                'tie_aware_rule': 'predicted_if_actual_minimum_else_first_actual_minimum',
+            }}
 
 
 def text_digest_matches(expected, content):
