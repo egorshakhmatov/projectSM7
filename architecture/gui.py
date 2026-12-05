@@ -34,6 +34,7 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 4. Посмотрите качество
 Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TCN, MLP, ARIMA и последние значения на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
 В списке над таблицей можно выбрать весь тест, расчётные или синтетические данные. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
+Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TCN, MLP, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам, группу данных и правило равных минимумов, а также сохранить рисунок.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
@@ -64,8 +65,6 @@ def evaluation_rows(pair):
     rows.append(('Лишняя задержка: всего, сек', *(number(pair[name]['mean_extra_delay_minutes'], 60) for name in names)))
     for direction in 'ABC':
         stats = [pair[name].get('by_direction', {}).get(direction, {}) for name in names]
-        rows.append((f'Рекомендаций {direction}, шт.', *(str(item.get('selected_examples', '—')) for item in stats)))
-        rows.append((f'Верный выбор {direction}, %', *(number(item.get('correct_choice_rate'), 100) for item in stats)))
         rows.append((f'Лишняя задержка {direction}, сек', *(number(item.get('mean_extra_delay_minutes'), 60) for item in stats)))
     return rows
 
@@ -224,6 +223,8 @@ class Application:
         self.group_selector = ttk.Combobox(row,state='disabled',width=40)
         self.group_selector.pack(side='left',fill='x',expand=True)
         self.group_selector.bind('<<ComboboxSelected>>',self.refresh_metrics)
+        self.matrix_button = ttk.Button(row,text='Матрицы рекомендаций',command=self.open_matrices,state='disabled')
+        self.matrix_button.pack(side='right',padx=(10,0))
         panes = ttk.Panedwindow(self.metrics_tab,orient='vertical')
         panes.pack(fill='both',expand=True)
         table_frame = ttk.Frame(panes)
@@ -249,7 +250,7 @@ class Application:
             'Средняя ошибка (MAE) — на сколько секунд прогноз в среднем отличается от фактической задержки, отдельно для A, B и C. Меньше — лучше.\n'
             'Верный выбор — доля случаев, когда выбранное направление действительно имело минимальную задержку. При равенстве минимумов любой из них считается верным. Больше — лучше.\n'
             'Лишняя задержка — средняя разница между фактической задержкой выбранного направления и фактическим минимумом. Меньше — лучше.\n'
-            'Показатели выбора и лишней задержки A/B/C считаются только среди рекомендаций соответствующего направления. Рядом показано число рекомендаций; если их не было, «—» означает отсутствие оценки, а не ноль. MAE A/B/C считается по всем примерам группы.\n'
+            'Лишняя задержка A/B/C считается среди рекомендаций соответствующего направления. Числа рекомендаций и верный выбор по направлениям показаны отдельно: кнопка «Матрицы рекомендаций». При отсутствии рекомендаций «—» означает отсутствие оценки. MAE A/B/C считается по всем примерам группы.\n'
             'Последние значения — простой алгоритм сравнения: считает, что через час задержки будут такими же, как в последнем наблюдении.\n'
             'В таблице время переведено в секунды; в JSON и CSV сохранены исходные минуты. Проценты показаны от 0 до 100.\n'
             'Общая таблица: results/comparison/metrics.json; решения каждой модели — в results/comparison/runs. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
@@ -261,6 +262,7 @@ class Application:
         self.metric_groups = list(result['groups'])
         self.group_selector.configure(values=[GROUP_LABELS.get(group,group) for group in self.metric_groups],state='readonly')
         self.group_selector.current(self.metric_groups.index('all') if 'all' in self.metric_groups else 0)
+        self.matrix_button.state(['!disabled'])
         self.metrics_notice.set('Результаты последней оценки на одинаковых тестовых примерах. После переобучения оцените качество ещё раз.')
         self.refresh_metrics()
         self.display('ОЦЕНКА ЗАВЕРШЕНА\n\nТаблица доступна во вкладке «Качество на тесте».\nРезультаты сохранены в results/comparison/metrics.json; CSV решений каждой модели — в results/comparison/runs.')
@@ -279,6 +281,16 @@ class Application:
         self.metrics_table.delete(*self.metrics_table.get_children())
         for values in evaluation_rows(self.evaluation_result['groups'][group]):
             self.metrics_table.insert('', 'end',values=values)
+
+    def open_matrices(self):
+        if self.evaluation_result is None:
+            return
+        try:
+            from direction_matrices import open_direction_matrices
+            group = self.metric_groups[self.group_selector.current()]
+            open_direction_matrices(self.window,self.evaluation_result,initial_group=group)
+        except (ValueError,KeyError) as error:
+            messagebox.showerror('Матрицы рекомендаций',str(error),parent=self.window)
 
     def prediction_dialog(self):
         dialog=tk.Toplevel(self.window)

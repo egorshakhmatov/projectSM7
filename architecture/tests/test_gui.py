@@ -49,9 +49,8 @@ class EvaluationPresentationChecks(unittest.TestCase):
         self.assertEqual(rows[1][1:3], ('7,87', '10,22'))
         self.assertEqual(rows[4][1:3], ('55,93', '46,74'))
         self.assertEqual(rows[5][1:3], ('4,05', '5,66'))
-        self.assertEqual(rows[6][1:3], ('4500', '4500'))
-        self.assertEqual(rows[7][1:3], ('60,00', '60,00'))
-        self.assertEqual(rows[8][1:3], ('3,00', '3,00'))
+        self.assertEqual(rows[6][1:3], ('3,00', '3,00'))
+        self.assertEqual(len(rows),9)
         self.assertEqual(self.report, original)
 
 
@@ -99,7 +98,7 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.window.update()
         self.assertEqual(self.table_values()[0][1], '7 068')
         self.app.show_evaluation(self.report)
-        self.assertEqual(len(self.table_values()), 15)
+        self.assertEqual(len(self.table_values()), 9)
         self.assertEqual(self.table_values()[0][1], '9 852')
 
     def test_evaluate_button_delivers_table_on_main_thread(self):
@@ -132,6 +131,15 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(self.table_values(), previous)
         self.assertEqual(self.app.tabs.select(), str(self.app.log_tab))
         self.assertIn('Не найдена модель', self.app.text.get('1.0', 'end'))
+
+    def test_matrix_button_opens_last_result_with_selected_group(self):
+        self.assertTrue(self.app.matrix_button.instate(['disabled']))
+        self.app.show_evaluation(self.report)
+        self.app.group_selector.current(self.app.metric_groups.index('observed_proxy'))
+        with patch('direction_matrices.open_direction_matrices') as opener:
+            self.app.matrix_button.invoke()
+        opener.assert_called_once_with(self.window,self.report,initial_group='observed_proxy')
+        self.assertFalse(any(row[0].startswith(('Рекомендаций','Верный выбор A','Верный выбор B','Верный выбор C')) for row in self.table_values()))
 
 
 if __name__ == '__main__':
