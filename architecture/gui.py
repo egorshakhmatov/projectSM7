@@ -12,12 +12,6 @@ from run import ROOT
 from model import MODEL_NAMES, MODEL_LABELS
 
 
-GROUP_LABELS = {
-    'all': 'Весь тест',
-    'observed_proxy': 'Расчётные задержки по скоростям',
-    'synthetic': 'Синтетические данные',
-}
-
 USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 
 1. Проверьте данные
@@ -33,8 +27,8 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 
 4. Посмотрите качество
 Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TCN, MLP, ARIMA и последние значения на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
-В списке над таблицей можно выбрать весь тест, расчётные или синтетические данные. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
-Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TCN, MLP, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам, группу данных и правило равных минимумов, а также сохранить рисунок.
+Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
+Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TCN, MLP, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
@@ -49,7 +43,7 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 Общая таблица: results/comparison/metrics.json. CSV решений каждой модели находятся в results/comparison/runs.
 Последний прогноз: results/latest_prediction.json.
 
-Данные учебные: часть задержек рассчитана по скоростям, часть сгенерирована. Качество на этом наборе не является проверкой конкретного перекрёстка.
+Данные — единый учебный сценарный ряд с календарём, погодными эпизодами и ДТП. Качество на этом наборе не является проверкой конкретного перекрёстка.
 '''
 
 
@@ -119,7 +113,7 @@ class Application:
         for column in range(3): buttons.columnconfigure(column,weight=1)
         self.bar = ttk.Progressbar(frame,mode='indeterminate')
         self.cancel_button = ttk.Button(frame,text='Остановить обучение',command=self.request_cancel,state='disabled')
-        ttk.Label(frame,text='Учебный набор: расчётные задержки по скоростям и синтетика. Даты и время показаны в UTC.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
+        ttk.Label(frame,text='Единый учебный ряд задержек. Даты и время показаны в UTC.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
         self.tabs = ttk.Notebook(frame)
         self.tabs.pack(fill='both',expand=True,pady=(12,0))
         self.log_tab = ttk.Frame(self.tabs)
@@ -219,10 +213,6 @@ class Application:
         ttk.Label(self.metrics_tab,textvariable=self.metrics_notice,wraplength=950).pack(anchor='w',pady=(0,8))
         row = ttk.Frame(self.metrics_tab)
         row.pack(fill='x',pady=(0,8))
-        ttk.Label(row,text='Данные:').pack(side='left',padx=(0,10))
-        self.group_selector = ttk.Combobox(row,state='disabled',width=40)
-        self.group_selector.pack(side='left',fill='x',expand=True)
-        self.group_selector.bind('<<ComboboxSelected>>',self.refresh_metrics)
         self.matrix_button = ttk.Button(row,text='Матрицы рекомендаций',command=self.open_matrices,state='disabled')
         self.matrix_button.pack(side='right',padx=(10,0))
         panes = ttk.Panedwindow(self.metrics_tab,orient='vertical')
@@ -250,7 +240,7 @@ class Application:
             'Средняя ошибка (MAE) — на сколько секунд прогноз в среднем отличается от фактической задержки, отдельно для A, B и C. Меньше — лучше.\n'
             'Верный выбор — доля случаев, когда выбранное направление действительно имело минимальную задержку. При равенстве минимумов любой из них считается верным. Больше — лучше.\n'
             'Лишняя задержка — средняя разница между фактической задержкой выбранного направления и фактическим минимумом. Меньше — лучше.\n'
-            'Лишняя задержка A/B/C считается среди рекомендаций соответствующего направления. Числа рекомендаций и верный выбор по направлениям показаны отдельно: кнопка «Матрицы рекомендаций». При отсутствии рекомендаций «—» означает отсутствие оценки. MAE A/B/C считается по всем примерам группы.\n'
+            'Лишняя задержка A/B/C считается среди рекомендаций соответствующего направления. Числа рекомендаций и верный выбор по направлениям показаны отдельно: кнопка «Матрицы рекомендаций». При отсутствии рекомендаций «—» означает отсутствие оценки. MAE A/B/C считается по всем тестовым примерам.\n'
             'Последние значения — простой алгоритм сравнения: считает, что через час задержки будут такими же, как в последнем наблюдении.\n'
             'В таблице время переведено в секунды; в JSON и CSV сохранены исходные минуты. Проценты показаны от 0 до 100.\n'
             'Общая таблица: results/comparison/metrics.json; решения каждой модели — в results/comparison/runs. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
@@ -259,9 +249,6 @@ class Application:
 
     def show_evaluation(self,result):
         self.evaluation_result = result
-        self.metric_groups = list(result['groups'])
-        self.group_selector.configure(values=[GROUP_LABELS.get(group,group) for group in self.metric_groups],state='readonly')
-        self.group_selector.current(self.metric_groups.index('all') if 'all' in self.metric_groups else 0)
         self.matrix_button.state(['!disabled'])
         self.metrics_notice.set('Результаты последней оценки на одинаковых тестовых примерах. После переобучения оцените качество ещё раз.')
         self.refresh_metrics()
@@ -271,7 +258,7 @@ class Application:
     def refresh_metrics(self,event=None):
         if self.evaluation_result is None:
             return
-        group = self.metric_groups[self.group_selector.current()]
+        group = 'all'
         names = [name for name in (*MODEL_NAMES, 'baseline') if name in self.evaluation_result['groups'][group]]
         self.metrics_table.configure(columns=('metric',*names),displaycolumns='#all')
         for name in ('metric',*names):
@@ -287,8 +274,7 @@ class Application:
             return
         try:
             from direction_matrices import open_direction_matrices
-            group = self.metric_groups[self.group_selector.current()]
-            open_direction_matrices(self.window,self.evaluation_result,initial_group=group)
+            open_direction_matrices(self.window,self.evaluation_result)
         except (ValueError,KeyError) as error:
             messagebox.showerror('Матрицы рекомендаций',str(error),parent=self.window)
 
@@ -338,9 +324,9 @@ class Application:
             import sys
             sys.path.insert(0,str(ROOT.parent/'data-project'))
             from prepare_data import load_data,valid_origins
-            rows,labels=load_data()
+            rows=load_data()
             from collections import Counter
-            counts=Counter(rows[i]['split'] for i in valid_origins(rows,labels))
+            counts=Counter(rows[i]['split'] for i in valid_origins(rows))
             return 'ДАННЫЕ ПРОВЕРЕНЫ\n\nСтрок: '+str(len(rows))+'\nДопустимые окна:\n'+json.dumps(counts,ensure_ascii=False,indent=2)
         self.run_job('Проверка данных и границ окон…',operation)
 

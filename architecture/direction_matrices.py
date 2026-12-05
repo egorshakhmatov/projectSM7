@@ -7,8 +7,6 @@ from matplotlib.cm import ScalarMappable
 
 from model import MODEL_NAMES, MODEL_LABELS
 
-GROUP_LABELS = {'all': 'Весь тест', 'observed_proxy': 'Расчётные задержки по скоростям',
-                'synthetic': 'Синтетические данные'}
 
 
 def matrix_values(stats, tie_policy='accepted', percentages=False):
@@ -74,32 +72,24 @@ def matrices_figure(pair, group_label='Весь тест', tie_policy='accepted'
     return figure
 
 
-def open_direction_matrices(parent, result, initial_group='all'):
+def open_direction_matrices(parent, result):
     import tkinter as tk
     from tkinter import filedialog, messagebox, ttk
     from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
     snapshot = copy.deepcopy(result)
-    groups = list(snapshot['groups'])
-    if initial_group not in groups:
-        initial_group = groups[0]
-    # Validate before creating an incomplete window.
-    for pair in snapshot['groups'].values():
-        for stats in pair.values():
-            matrix_values(stats)
+    pair = snapshot['groups']['all']
+    for stats in pair.values():
+        matrix_values(stats)
     window = tk.Toplevel(parent)
     window.title('СМ7 — матрицы рекомендаций')
     window.geometry('1200x900')
     window.minsize(1000, 750)
     controls = ttk.Frame(window, padding=10)
     controls.pack(fill='x')
-    ttk.Label(controls,text='Данные:').grid(row=0,column=0,padx=(0,8),sticky='w')
-    group = ttk.Combobox(controls,state='readonly',values=[GROUP_LABELS.get(name,name) for name in groups],width=36)
-    group.current(groups.index(initial_group))
-    group.grid(row=0,column=1,sticky='ew',padx=(0,16))
-    ttk.Label(controls,text='Ячейки:').grid(row=0,column=2,padx=(0,8))
+    ttk.Label(controls,text='Ячейки:').grid(row=0,column=0,padx=(0,8))
     mode = ttk.Combobox(controls,state='readonly',values=['Количество примеров','Проценты по строке'],width=24)
     mode.current(0)
-    mode.grid(row=0,column=3,sticky='ew')
+    mode.grid(row=0,column=1,sticky='ew')
     ttk.Label(controls,text='Равные задержки:').grid(row=1,column=0,pady=(8,0),sticky='w')
     policy = ttk.Combobox(controls,state='readonly',values=['Любой минимум верен','Один минимум: A → B → C'],width=36)
     policy.current(0)
@@ -114,10 +104,8 @@ def open_direction_matrices(parent, result, initial_group='all'):
     host.pack(fill='both',expand=True)
     state = {}
     def redraw(event=None):
-        pair = snapshot['groups'][groups[group.current()]]
         tie_policy = 'accepted' if policy.current()==0 else 'canonical'
-        figure = matrices_figure(pair, GROUP_LABELS.get(groups[group.current()],groups[group.current()]),
-                                 tie_policy, percentages=mode.current()==1)
+        figure = matrices_figure(pair, 'Весь тест', tie_policy, percentages=mode.current()==1)
         previous = state.get('canvas')
         if previous is not None:
             previous.get_tk_widget().destroy()
@@ -140,7 +128,7 @@ def open_direction_matrices(parent, result, initial_group='all'):
             except (OSError,ValueError) as error:
                 messagebox.showerror('Сохранение матриц',str(error),parent=window)
     ttk.Button(controls,text='Сохранить',command=save).grid(row=1,column=3,pady=(8,0),sticky='e')
-    for selector in (group,mode,policy):
+    for selector in (mode,policy):
         selector.bind('<<ComboboxSelected>>',redraw)
     def close():
         if 'figure' in state:

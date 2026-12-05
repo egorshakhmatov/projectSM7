@@ -61,6 +61,30 @@ class DirectionMatrixChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             matrix_values(self.stats)
 
+    def test_matrix_window_has_only_cell_mode_and_tie_selectors(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from direction_matrices import open_direction_matrices
+        root=tk.Tk();root.withdraw()
+        window=None
+        try:
+            window=open_direction_matrices(root,{'groups':{'all':{'gru':self.stats}}})
+            root.update_idletasks()
+            def widgets(parent):
+                for child in parent.winfo_children():
+                    yield child
+                    yield from widgets(child)
+            selectors=[w for w in widgets(window) if isinstance(w,ttk.Combobox)]
+            self.assertEqual(len(selectors),2)
+            self.assertEqual(tuple(selectors[0]['values']),('Количество примеров','Проценты по строке'))
+            self.assertEqual(tuple(selectors[1]['values']),('Любой минимум верен','Один минимум: A → B → C'))
+        finally:
+            if window is not None:
+                window.tk.call(window.protocol('WM_DELETE_WINDOW'))
+            root.destroy()
+            import gc
+            gc.collect()
+
 
 if __name__=='__main__':
     unittest.main()

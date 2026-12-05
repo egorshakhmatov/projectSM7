@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261205T160537Z-333dc608",
-  "created_at_utc": "2026-12-05T16:05:37.605280+00:00",
+  "run_id": "20261205T203011Z-74d69bce",
+  "created_at_utc": "2026-12-05T20:30:11.557347+00:00",
   "input": {
     "window_size": 8,
     "feature_names": [
@@ -56,18 +56,18 @@
   "training": {
     "method": "conditional_least_squares"
   },
-  "csv_sha256_lf": "344064b1f6f514b0ce091afa9bdcf987e3f6e574c8c23563a8eeaba6ada27c9a",
-  "provenance_sha256": "28754d8e2bc7aff1b61c7a00cfb214f15ce0ede65aa9c65a687f4b90bc694cbc",
+  "csv_sha256_lf": "1510c65639005e41c45983bdc812469b056dfbe4eb938afddfa15387dfb955f8",
+  "provenance_sha256": "a8ae600cb8a80303d85ecfb99dbd94e52c170755615d7398a6095039e3c511c9",
   "versions": {
     "torch": "2.9.1+cpu",
     "numpy": "2.3.5"
   },
   "code": {
-    "commit": "91acc28e04f86c555e6b156a2fd38f10ce2b7535",
-    "working_tree_dirty": false
+    "commit": "76e3c36f3fe9b77c0e6f479bd8dadd149ef952a6",
+    "working_tree_dirty": true
   },
-  "train_examples": 45040,
-  "validation_examples": 9746,
+  "train_examples": 49112,
+  "validation_examples": 10515,
   "test_used_for_selection": false,
   "selected_order": [
     4,
@@ -81,7 +81,7 @@
         0,
         0
       ],
-      "validation_mse": 0.05145383303267687
+      "validation_mse": 0.020593293222864215
     },
     {
       "order": [
@@ -89,7 +89,7 @@
         0,
         0
       ],
-      "validation_mse": 0.049342139266969225
+      "validation_mse": 0.020453507396238427
     },
     {
       "order": [
@@ -97,7 +97,7 @@
         0,
         0
       ],
-      "validation_mse": 0.047677651626990745
+      "validation_mse": 0.020292801249586902
     },
     {
       "order": [
@@ -105,7 +105,7 @@
         1,
         0
       ],
-      "validation_mse": 0.06422773797485523
+      "validation_mse": 0.023436931678979606
     },
     {
       "order": [
@@ -113,7 +113,7 @@
         1,
         0
       ],
-      "validation_mse": 0.059227139852285116
+      "validation_mse": 0.02330621886714493
     },
     {
       "order": [
@@ -121,16 +121,16 @@
         1,
         0
       ],
-      "validation_mse": 0.05626471726819044
+      "validation_mse": 0.023159929874094376
     }
   ],
-  "validation_mse": 0.047677651626990745,
+  "validation_mse": 0.020292801249586902,
   "source_sha256": {
-    "pipeline.py": "d659a534ff178b6ddc0f4c40bca47c013d742a2d74c9933ca280ef24c4f3b490",
+    "pipeline.py": "3d32025db2fc18fca8c5c8bae66f0ee9b009dcf53357109d63049d1994f488f4",
     "model.py": "4e58e8ba82d4ceea1cd2c0d9cfcceedf61f6271d800504b6ae01b12172e08538",
     "arima_training.py": "a0f3b03ff2a39950960cf13fdcf5a50870e96da31da6cdea00b346a5bbce23c1",
     "config.json": "6a98a7b502b22b1e090ad65a826ef93635665ee7b664ed9ce1a57ebfc224662e"
   },
   "source_hash_line_endings": "LF",
-  "weights_sha256": "ea0cab97f0e7467c08012f9db697818e3fa014a35552650ec6ad66bdf6ce418f"
+  "weights_sha256": "c090571e0b7b0d9474608fe516f7e2b76b8a5ccc5c7c393da8d6a4bfff606a1e"
 }

@@ -63,7 +63,7 @@ class ComparisonModelChecks(unittest.TestCase):
         generator = np.random.default_rng(4)
         x = generator.uniform(.1,1,(12,8,3)).tolist()
         y = generator.uniform(.1,1,(12,3)).tolist()
-        tiny = (x,y,['synthetic']*12)
+        tiny = (x,y)
         original_configuration = pipeline.configuration
         def config(name='gru'):
             result = original_configuration(name)
@@ -96,7 +96,7 @@ class ComparisonModelChecks(unittest.TestCase):
     def test_cancelled_arima_does_not_publish(self):
         cancel = threading.Event()
         cancel.set()
-        tiny = ([[[.1,.2,.3]]*8]*6, [[.2,.3,.4]]*6, ['synthetic']*6)
+        tiny = ([[[.1,.2,.3]]*8]*6, [[.2,.3,.4]]*6)
         with tempfile.TemporaryDirectory() as folder, patch.object(pipeline,'load_split',return_value=tiny):
             marker = Path(folder)/'best.pt'
             marker.write_bytes(b'previous-model')

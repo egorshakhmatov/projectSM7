@@ -1,0 +1,12 @@
+{
+  "model_name": "gru",
+  "run_id": "20261205T202816Z-65209130",
+  "best_epoch": 26,
+  "validation_mse": 0.01772013401477126,
+  "epochs": 30,
+  "seconds": 50.5,
+  "model_directory": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\models",
+  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\runs\\20261205T202816Z-65209130\\training_history.json",
+  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\runs\\20261205T202816Z-65209130\\learning_curve.png",
+  "test_used_for_selection": false
+}

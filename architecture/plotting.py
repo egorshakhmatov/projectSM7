@@ -18,7 +18,7 @@ COLORS = ['#176a9b', '#d0711e', '#27805a']
 
 
 def delay_series():
-    rows, _ = load_data()
+    rows = load_data()
     stamps = [datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc) for row in rows]
     values = np.asarray([[float(row[name]) for name in DELAYS] for row in rows])
     return stamps, values
@@ -46,7 +46,7 @@ def delay_figure(stamps, values, start=None, end=None):
     axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%d.%m.%Y\n%H:%M', tz=timezone.utc))
     axes[-1].set_xlabel('Полная дата и время (UTC) · шаг наблюдений 15 минут')
     figure.suptitle('Задержки трёх направлений во времени', fontsize=19, fontweight='bold')
-    figure.supxlabel('Во всём наборе: 30% расчётных по скоростям, 70% синтетических. График исходных задержек.', fontsize=10)
+    figure.supxlabel('Единый сценарный ряд: суточные профили, календарь, сезонность, погода и ДТП.', fontsize=10)
     return figure, axes
 
 

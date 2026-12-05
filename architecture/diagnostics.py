@@ -19,14 +19,13 @@ def analyze_comparison(report_path):
         root = root.parent.parent
     series, signatures, hashes = {}, None, {}
     actual, baseline = None, None
-    sources = None
     for name, relative in report['prediction_files'].items():
         path = (root / relative).resolve()
         if not path.is_relative_to(root.resolve()):
             raise ValueError('CSV должен находиться внутри каталога сравнения.')
         with path.open(encoding='utf-8-sig', newline='') as stream:
             rows = list(csv.DictReader(stream))
-        key = [(row['forecast_origin'],row['target_time'],row['source'],*(row[f'actual_{d}'] for d in 'ABC')) for row in rows]
+        key = [(row['forecast_origin'],row['target_time'],*(row[f'actual_{d}'] for d in 'ABC')) for row in rows]
         if signatures is not None and key != signatures:
             raise ValueError('Тестовые примеры разных моделей не совпадают.')
         signatures = key
@@ -35,7 +34,6 @@ def analyze_comparison(report_path):
         series[name] = np.asarray([[float(row[f'predicted_{d}']) for d in 'ABC'] for row in rows])
         if not len(rows) or not np.isfinite(actual).all() or not np.isfinite(series[name]).all():
             raise ValueError('Пустой или некорректный CSV прогноза.')
-        sources = np.asarray([row['source'] for row in rows])
         hashes[name] = hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
     if actual is None:
         raise ValueError('В отчёте нет CSV прогнозов.')
@@ -63,8 +61,7 @@ def analyze_comparison(report_path):
         analysis['models'][name] = {
             'recommendation_counts': dict(zip('ABC',np.bincount(choices,minlength=3).tolist())),
             'predicted_std_seconds': dict(zip('ABC',(values.std(0)*60).tolist())),
-            'groups': {group: metrics(actual[mask],values[mask]) for group,mask in {
-                'all': np.ones(len(actual),dtype=bool), **{source:sources==source for source in sorted(set(sources))}}.items()},
+            'groups': {'all': metrics(actual,values)},
         }
     for left,right in combinations(series,2):
         analysis['pairwise'].append({

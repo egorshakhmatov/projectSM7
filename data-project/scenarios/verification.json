@@ -1,0 +1,16 @@
+{
+  "calendar_and_split_identical_to_previous": true,
+  "rows": 70176,
+  "schema": [
+    "timestamp",
+    "is_holiday",
+    "is_weekend",
+    "delay_A",
+    "delay_B",
+    "delay_C",
+    "split"
+  ],
+  "reproduction_byte_identical": true,
+  "changed_delay_rows": 70176,
+  "csv_sha256_lf": "1510c65639005e41c45983bdc812469b056dfbe4eb938afddfa15387dfb955f8"
+}

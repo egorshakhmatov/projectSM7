@@ -25,17 +25,22 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(config["model"]["output_size"], 3)
 
     def test_canonical_csv_and_boundaries(self):
-        rows, labels = load_data()
+        rows = load_data()
         self.assertEqual(len(rows), 70176)
         self.assertEqual(list(rows[0]), ["timestamp", "is_holiday", "is_weekend", "delay_A", "delay_B", "delay_C", "split"])
-        self.assertEqual(sum(label == "observed_proxy" for label in labels), 21053)
-        self.assertEqual(sum(1 for _ in valid_origins(rows, labels)), 64638)
+        self.assertEqual(sum(1 for _ in valid_origins(rows)), 70143)
 
     def test_all_splits(self):
-        for split, count in (("train", 45040), ("validation", 9746), ("test", 9852)):
-            X, y, sources = load_split(split)
-            self.assertEqual((len(X), len(y), len(sources)), (count, count, count))
+        for split, count in (("train", 49112), ("validation", 10515), ("test", 10516)):
+            X, y = load_split(split)
+            self.assertEqual((len(X), len(y)), (count, count))
             self.assertEqual((len(X[0]), len(X[0][0]), len(y[0])), (8, 3, 3))
+
+    def test_windows_cannot_jump_over_missing_timestamps(self):
+        rows=[{'timestamp':(datetime(2024,1,1,tzinfo=timezone.utc)+timedelta(minutes=15*i)).isoformat(),
+               'split':'train'} for i in range(26)]
+        del rows[12]
+        self.assertEqual(list(valid_origins(rows)),[7,19,20])
 
     def test_launcher_uses_canonical_csv(self):
         run = lambda *args: subprocess.run([sys.executable, "-B", str(ROOT / "run.py"), *args],
@@ -51,7 +56,7 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(json.loads(checked.stdout)["rows"], 70176)
         prepared = run("prepare")
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
-        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [45040, 8, 3])
+        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [49112, 8, 3])
         for command in ("train", "evaluate", "predict"):
             self.assertIn(command, data['implemented_commands'])
             self.assertEqual(run(command, '--help').returncode, 0)
