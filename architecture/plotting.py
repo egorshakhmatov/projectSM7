@@ -65,12 +65,12 @@ def save_delay_plot(output=None, start=None, end=None):
     return path.resolve()
 
 
-def save_learning_curve(history, path):
+def save_learning_curve(history, path, model_name='gru'):
     figure = Figure(figsize=(10, 5), dpi=120, layout='constrained')
     axis = figure.subplots()
     axis.plot([row['epoch'] for row in history], [row['train_mse'] for row in history], label='Train', color=COLORS[0])
     axis.plot([row['epoch'] for row in history], [row['validation_mse'] for row in history], label='Validation', color=COLORS[1])
-    axis.set(title='Обучение GRU · тест не используется для выбора эпохи', xlabel='Эпоха', ylabel='Средняя квадратичная ошибка, мин²')
+    axis.set(title=f'Обучение {model_name.upper()} · тест не используется для выбора эпохи', xlabel='Эпоха', ylabel='Средняя квадратичная ошибка, мин²')
     axis.grid(alpha=.2)
     axis.legend()
     path = Path(path)

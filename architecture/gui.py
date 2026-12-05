@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 import traceback
 
 from run import ROOT
+from model import MODEL_NAMES, MODEL_LABELS
 
 
 GROUP_LABELS = {
@@ -26,14 +27,16 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 Нажмите «График задержек по времени». Выберите период, чтобы рассмотреть изменения задержек A, B и C. Даты и время на графике указаны в UTC.
 
 3. Подготовьте модель
-Готовая обученная модель уже входит в проект — можно сразу перейти к шагу 4 или 5.
-Если хотите обучить её заново, нажмите «Обучить модель» и дождитесь завершения. Новая модель заменит сохранённую после успешного обучения. Кнопка остановки завершает обучение после текущей эпохи и оставляет прежнюю модель.
+Готовые модели уже входят в проект — можно сразу перейти к шагу 4 или 5.
+В списке «Модель» выберите GRU, TCN, MLP или ARIMA для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все четыре по очереди. Тест при обучении не используется.
+Новая модель заменяет сохранённую после успешного обучения. Остановка прерывает текущую модель: её прежняя версия остаётся. При обучении всех уже завершённые модели сохраняются.
 
 4. Посмотрите качество
-Нажмите «Оценить качество на тесте». После расчёта откроется вкладка «Качество на тесте» с таблицей сравнения. В списке над таблицей можно выбрать весь тест, расчётные или синтетические данные. Под таблицей объяснено, что означают показатели. Оценка качества не обучает модель.
+Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TCN, MLP, ARIMA и последние значения на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
+В списке над таблицей можно выбрать весь тест, расчётные или синтетические данные. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
 
 5. Получите прогноз
-Нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
+Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
 В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и минимум восемь последовательных наблюдений с шагом 15 минут. Задержки задаются в минутах.
 Оставьте поле «Время t» пустым, чтобы использовать последние восемь строк. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00+00:00.
 Нажмите «Получить прогноз»: программа покажет задержки A, B и C через 60 минут и направление с наименьшей прогнозируемой задержкой.
@@ -42,7 +45,7 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 «Результаты и журнал» — сообщения проверки, обучения и прогноза.
 «Качество на тесте» — таблица последней оценки в этом запуске программы.
 «Как пользоваться» — эта инструкция; к ней можно вернуться в любой момент.
-Файлы оценки: results/metrics.json и results/test_predictions.csv.
+Общая таблица: results/comparison/metrics.json. CSV решений каждой модели находятся в results/comparison/runs.
 Последний прогноз: results/latest_prediction.json.
 
 Данные учебные: часть задержек рассчитана по скоростям, часть сгенерирована. Качество на этом наборе не является проверкой конкретного перекрёстка.
@@ -51,20 +54,19 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 
 def evaluation_rows(pair):
     """Present stored minute-based metrics in seconds without changing the report."""
-    model, baseline = pair['gru'], pair['baseline']
-    number = lambda value: f'{value:.2f}'.replace('.', ',')
-    rows = [('Количество примеров', f'{model["examples"]:,}'.replace(',', ' '),
-             f'{baseline["examples"]:,}'.replace(',', ' '), '—')]
+    names = [name for name in (*MODEL_NAMES, 'baseline') if name in pair]
+    number = lambda value, scale=1: '—' if value is None else f'{value * scale:.2f}'.replace('.', ',')
+    rows = [('Количество примеров', *(f'{pair[name]["examples"]:,}'.replace(',', ' ') for name in names))]
     for direction in 'ABC':
         rows.append((f'Средняя ошибка {direction} (MAE), сек',
-                     number(model['mae_minutes'][direction] * 60),
-                     number(baseline['mae_minutes'][direction] * 60), 'Меньше'))
-    rows.append(('Верный выбор направления, %',
-                 number(model['correct_choice_rate'] * 100),
-                 number(baseline['correct_choice_rate'] * 100), 'Больше'))
-    rows.append(('Лишняя задержка из-за выбора, сек',
-                 number(model['mean_extra_delay_minutes'] * 60),
-                 number(baseline['mean_extra_delay_minutes'] * 60), 'Меньше'))
+                     *(number(pair[name]['mae_minutes'][direction], 60) for name in names)))
+    rows.append(('Верный выбор: всего, %', *(number(pair[name]['correct_choice_rate'], 100) for name in names)))
+    rows.append(('Лишняя задержка: всего, сек', *(number(pair[name]['mean_extra_delay_minutes'], 60) for name in names)))
+    for direction in 'ABC':
+        stats = [pair[name].get('by_direction', {}).get(direction, {}) for name in names]
+        rows.append((f'Рекомендаций {direction}, шт.', *(str(item.get('selected_examples', '—')) for item in stats)))
+        rows.append((f'Верный выбор {direction}, %', *(number(item.get('correct_choice_rate'), 100) for item in stats)))
+        rows.append((f'Лишняя задержка {direction}, сек', *(number(item.get('mean_extra_delay_minutes'), 60) for item in stats)))
     return rows
 
 
@@ -92,9 +94,15 @@ class Application:
         frame = ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='СМ7 · Прогноз задержек',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(frame,text='8 наблюдений → GRU → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
+        ttk.Label(frame,text='8 наблюдений → GRU / TCN / MLP / ARIMA → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
         self.notice = tk.StringVar(value='Выберите действие. Среда подготовлена автоматически.')
         ttk.Label(frame,textvariable=self.notice,wraplength=1000).pack(anchor='w',pady=(0,12))
+        selector_row = ttk.Frame(frame)
+        selector_row.pack(fill='x',pady=(0,6))
+        ttk.Label(selector_row,text='Модель для обучения и прогноза:').pack(side='left',padx=(0,12))
+        self.model_selector = ttk.Combobox(selector_row,values=[MODEL_LABELS[name] for name in MODEL_NAMES],state='readonly',width=12)
+        self.model_selector.current(0)
+        self.model_selector.pack(side='left')
         buttons = ttk.Frame(frame)
         buttons.pack(fill='x')
         entries = [
@@ -103,6 +111,7 @@ class Application:
             ('Прогноз через час',self.prediction_dialog),
             ('Оценить качество на тесте',self.start_evaluation),
             ('Проверить данные',self.check_data),
+            ('Обучить все модели',self.start_all_training),
         ]
         for index,(label,action) in enumerate(entries):
             button = ttk.Button(buttons,text=label,command=action)
@@ -110,7 +119,7 @@ class Application:
             self.actions.append(button)
         for column in range(3): buttons.columnconfigure(column,weight=1)
         self.bar = ttk.Progressbar(frame,mode='indeterminate')
-        self.cancel_button = ttk.Button(frame,text='Остановить обучение после текущей эпохи',command=self.request_cancel,state='disabled')
+        self.cancel_button = ttk.Button(frame,text='Остановить обучение',command=self.request_cancel,state='disabled')
         ttk.Label(frame,text='Учебный набор: расчётные задержки по скоростям и синтетика. Даты и время показаны в UTC.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
         self.tabs = ttk.Notebook(frame)
         self.tabs.pack(fill='both',expand=True,pady=(12,0))
@@ -140,6 +149,7 @@ class Application:
 
     def set_busy(self,busy,training=False):
         self.busy=busy
+        self.model_selector.configure(state='disabled' if busy else 'readonly')
         for button in self.actions: button.state(['disabled'] if busy else ['!disabled'])
         self.cancel_button.state(['!disabled'] if busy and training else ['disabled'])
         if busy:
@@ -174,20 +184,36 @@ class Application:
         threading.Thread(target=worker,daemon=True).start()
 
     def start_training(self):
+        name = MODEL_NAMES[self.model_selector.current()]
         def operation(progress):
             from pipeline import train
-            result=train(progress,self.cancel)
+            result=train(progress,self.cancel,model_name=name)
+            if name == 'arima':
+                return (f'ARIMA ОБУЧЕНА\n\nВыбранный порядок: {result["selected_order"]}\n'
+                        f'MSE validation: {result["validation_mse"]:.6f} мин²\nДлительность: {result["seconds"]:.1f} с\n'
+                        'Порядок выбран без использования теста. Можно оценить качество или получить прогноз.')
             return (f'ОБУЧЕНИЕ ЗАВЕРШЕНО\n\nЛучшая эпоха: {result["best_epoch"]}\n'
                     f'MSE validation: {result["validation_mse"]:.6f} мин²\nЭпох выполнено: {result["epochs"]}\n'
                     f'Длительность: {result["seconds"]:.1f} с\n\nЛучшие веса сохранены. Можно получить прогноз или отдельно оценить качество.\n'
                     f'График обучения: {result["learning_curve"]}\nТест не использовался при выборе эпохи.')
-        self.run_job('Обучение GRU на train и validation…',operation,training=True)
+        self.run_job(f'Обучение {name.upper()} на train и validation…',operation,training=True)
+
+    def start_all_training(self):
+        def operation(progress):
+            from comparison import train_all
+            results = train_all(progress,self.cancel)
+            lines = ['ВСЕ МОДЕЛИ ОБУЧЕНЫ', '']
+            for name, result in results.items():
+                lines.append(f'{name.upper()}: MSE validation {result["validation_mse"]:.6f} мин²; {result["seconds"]:.1f} с')
+            lines.append('\nНажмите «Оценить качество на тесте» для общей таблицы сравнения.')
+            return '\n'.join(lines)
+        self.run_job('Последовательное обучение GRU, TCN, MLP и ARIMA…',operation,training=True)
 
     def start_evaluation(self):
         def operation(progress):
-            from pipeline import evaluate
-            return evaluate(progress=progress)
-        self.run_job('Сравнение модели и последних значений на тесте…',operation,on_success=self.show_evaluation)
+            from comparison import evaluate_comparison
+            return evaluate_comparison(progress=progress)
+        self.run_job('Сравнение GRU, TCN, MLP, ARIMA и последних значений…',operation,on_success=self.show_evaluation)
 
     def build_metrics_tab(self):
         self.metrics_notice = tk.StringVar(value='Нажмите «Оценить качество на тесте», чтобы рассчитать показатели.')
@@ -198,28 +224,37 @@ class Application:
         self.group_selector = ttk.Combobox(row,state='disabled',width=40)
         self.group_selector.pack(side='left',fill='x',expand=True)
         self.group_selector.bind('<<ComboboxSelected>>',self.refresh_metrics)
-        table_frame = ttk.Frame(self.metrics_tab)
-        table_frame.pack(fill='x')
-        columns = ('metric','model','baseline','better')
-        self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=6)
-        for column,label,width in zip(columns,('Показатель','Модель (GRU)','Последние значения','Лучше, когда'),(360,150,170,125)):
+        panes = ttk.Panedwindow(self.metrics_tab,orient='vertical')
+        panes.pack(fill='both',expand=True)
+        table_frame = ttk.Frame(panes)
+        help_frame = ttk.Frame(panes)
+        panes.add(table_frame,weight=3)
+        panes.add(help_frame,weight=1)
+        columns = ('metric',*MODEL_NAMES,'baseline')
+        self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=8)
+        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in MODEL_NAMES),'Последние значения'),(330,115,115,115,115,165)):
             self.metrics_table.heading(column,text=label)
-            self.metrics_table.column(column,width=width,minwidth=width,anchor='w' if column=='metric' else 'center')
-        self.metrics_table.pack(fill='x')
+            self.metrics_table.column(column,width=width,minwidth=width,stretch=column=='metric',anchor='w' if column=='metric' else 'center')
+        self.metrics_table.grid(row=0,column=0,sticky='nsew')
+        table_frame.rowconfigure(0,weight=1)
+        table_frame.columnconfigure(0,weight=1)
         scrollbar = ttk.Scrollbar(table_frame,orient='horizontal',command=self.metrics_table.xview)
-        scrollbar.pack(fill='x')
-        self.metrics_table.configure(xscrollcommand=scrollbar.set)
-        help_text = scrolledtext.ScrolledText(self.metrics_tab,wrap='word',height=8,font=('Segoe UI',10),bg='white',fg='#182e3b',relief='flat',padx=12,pady=10)
+        scrollbar.grid(row=1,column=0,sticky='ew')
+        vertical = ttk.Scrollbar(table_frame,orient='vertical',command=self.metrics_table.yview)
+        vertical.grid(row=0,column=1,sticky='ns')
+        self.metrics_table.configure(xscrollcommand=scrollbar.set,yscrollcommand=vertical.set)
+        help_text = scrolledtext.ScrolledText(help_frame,wrap='word',height=5,font=('Segoe UI',10),bg='white',fg='#182e3b',relief='flat',padx=12,pady=10)
         help_text.insert('1.0',
             'КАК ЧИТАТЬ ТАБЛИЦУ\n'
             'Средняя ошибка (MAE) — на сколько секунд прогноз в среднем отличается от фактической задержки, отдельно для A, B и C. Меньше — лучше.\n'
             'Верный выбор — доля случаев, когда выбранное направление действительно имело минимальную задержку. При равенстве минимумов любой из них считается верным. Больше — лучше.\n'
             'Лишняя задержка — средняя разница между фактической задержкой выбранного направления и фактическим минимумом. Меньше — лучше.\n'
+            'Показатели выбора и лишней задержки A/B/C считаются только среди рекомендаций соответствующего направления. Рядом показано число рекомендаций; если их не было, «—» означает отсутствие оценки, а не ноль. MAE A/B/C считается по всем примерам группы.\n'
             'Последние значения — простой алгоритм сравнения: считает, что через час задержки будут такими же, как в последнем наблюдении.\n'
             'В таблице время переведено в секунды; в JSON и CSV сохранены исходные минуты. Проценты показаны от 0 до 100.\n'
-            'Файлы: results/metrics.json и results/test_predictions.csv. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
+            'Общая таблица: results/comparison/metrics.json; решения каждой модели — в results/comparison/runs. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
         help_text.configure(state='disabled')
-        help_text.pack(fill='both',expand=True,pady=(10,0))
+        help_text.pack(fill='both',expand=True,pady=(6,0))
 
     def show_evaluation(self,result):
         self.evaluation_result = result
@@ -228,20 +263,27 @@ class Application:
         self.group_selector.current(self.metric_groups.index('all') if 'all' in self.metric_groups else 0)
         self.metrics_notice.set('Результаты последней оценки на одинаковых тестовых примерах. После переобучения оцените качество ещё раз.')
         self.refresh_metrics()
-        self.display('ОЦЕНКА ЗАВЕРШЕНА\n\nТаблица доступна во вкладке «Качество на тесте».\nРезультаты сохранены в results/metrics.json и results/test_predictions.csv.')
+        self.display('ОЦЕНКА ЗАВЕРШЕНА\n\nТаблица доступна во вкладке «Качество на тесте».\nРезультаты сохранены в results/comparison/metrics.json; CSV решений каждой модели — в results/comparison/runs.')
         self.tabs.select(self.metrics_tab)
 
     def refresh_metrics(self,event=None):
         if self.evaluation_result is None:
             return
         group = self.metric_groups[self.group_selector.current()]
+        names = [name for name in (*MODEL_NAMES, 'baseline') if name in self.evaluation_result['groups'][group]]
+        self.metrics_table.configure(columns=('metric',*names),displaycolumns='#all')
+        for name in ('metric',*names):
+            self.metrics_table.heading(name,text='Показатель' if name=='metric' else MODEL_LABELS[name])
+            width = 330 if name=='metric' else 165 if name=='baseline' else 115
+            self.metrics_table.column(name,width=width,minwidth=width,stretch=name=='metric',anchor='w' if name=='metric' else 'center')
         self.metrics_table.delete(*self.metrics_table.get_children())
         for values in evaluation_rows(self.evaluation_result['groups'][group]):
             self.metrics_table.insert('', 'end',values=values)
 
     def prediction_dialog(self):
         dialog=tk.Toplevel(self.window)
-        dialog.title('Прогноз задержек через час')
+        model_name = MODEL_NAMES[self.model_selector.current()]
+        dialog.title(f'{model_name.upper()} — прогноз задержек через час')
         dialog.geometry('760x275')
         frame=ttk.Frame(dialog,padding=16)
         frame.pack(fill='both',expand=True)
@@ -264,10 +306,10 @@ class Application:
             dialog.destroy()
             def operation(progress):
                 from pipeline import predict
-                result=predict(history_file,origin,output_path=ROOT/'results/latest_prediction.json')
+                result=predict(history_file,origin,output_path=ROOT/'results/latest_prediction.json',model_name=model_name)
                 values=result['predicted_delays_minutes']
                 display_time=lambda value: datetime.fromisoformat(value).astimezone(timezone.utc).strftime('%d.%m.%Y %H:%M:%S UTC')
-                return (f'ПРОГНОЗ ЗАДЕРЖЕК\n\nПоследнее наблюдение: {display_time(result["forecast_origin"])}\n'
+                return (f'ПРОГНОЗ ЗАДЕРЖЕК · {model_name.upper()}\n\nПоследнее наблюдение: {display_time(result["forecast_origin"])}\n'
                         f'Прогноз на: {display_time(result["target_time"])}\n\nA: {values[0]:.4f} мин\nB: {values[1]:.4f} мин\nC: {values[2]:.4f} мин\n\n'
                         f'Рекомендуемое направление: {result["selected_light"]}\n\nСохранено в results/latest_prediction.json.\nБудущая фактическая строка не использовалась.')
             self.run_job('Прогноз по сохранённой модели…',operation)
@@ -292,7 +334,7 @@ class Application:
 
     def request_cancel(self):
         self.cancel.set()
-        self.notice.set('Обучение остановится после текущей эпохи. Предыдущая опубликованная модель сохранится.')
+        self.notice.set('Обучение остановится на ближайшем шаге. Прежняя версия текущей модели сохранится; уже завершённые модели останутся.')
         self.cancel_button.state(['disabled'])
 
     def close(self):

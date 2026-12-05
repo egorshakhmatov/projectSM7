@@ -15,7 +15,7 @@ DATA_COMMANDS = {
     "validate": "проверить единый датасет задержек",
     "prepare": "сформировать и проверить обучающие окна",
 }
-ML_COMMANDS = {"train", "evaluate", "predict", "plot", "control-example"}
+ML_COMMANDS = {"train", "train-all", "evaluate", "compare", "predict", "plot", "control-example"}
 
 
 
@@ -150,11 +150,17 @@ def main() -> int:
     status.add_argument("--json", action="store_true", help="вывести машиночитаемый отчёт")
     for name, help_text in DATA_COMMANDS.items():
         commands.add_parser(name, help=help_text)
-    commands.add_parser("train", help="обучить GRU по train и validation")
-    evaluation = commands.add_parser("evaluate", help="сравнить GRU и базовый алгоритм на test")
+    training = commands.add_parser("train", help="обучить выбранную модель по train и validation")
+    training.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
+    commands.add_parser('train-all', help='обучить GRU, TCN, MLP и ARIMA по очереди')
+    comparison = commands.add_parser('compare', help='сравнить все четыре модели на одинаковом test')
+    comparison.add_argument('--output-directory', type=Path)
+    evaluation = commands.add_parser("evaluate", help="сравнить выбранную модель и базовый алгоритм на test")
+    evaluation.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
     evaluation.add_argument("--model-directory", type=Path)
     evaluation.add_argument("--output-directory", type=Path)
     prediction = commands.add_parser("predict", help="прогноз по восьми наблюдениям")
+    prediction.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
     prediction.add_argument("--history", type=Path)
     prediction.add_argument("--at", help="время t в ISO 8601 со смещением UTC")
     prediction.add_argument("--model-directory", type=Path)
@@ -177,11 +183,17 @@ def main() -> int:
         from pipeline import train, evaluate, predict, make_control_example
         progress = lambda message: print(message, file=sys.stderr, flush=True)
         if args.command == 'train':
-            result = train(progress=progress)
+            result = train(progress=progress, model_name=args.model)
+        elif args.command == 'train-all':
+            from comparison import train_all
+            result = train_all(progress=progress)
+        elif args.command == 'compare':
+            from comparison import evaluate_comparison
+            result = evaluate_comparison(progress=progress, output_directory=args.output_directory)
         elif args.command == 'evaluate':
-            result = evaluate(args.model_directory, args.output_directory, progress)
+            result = evaluate(args.model_directory, args.output_directory, progress, model_name=args.model)
         elif args.command == 'predict':
-            result = predict(args.history, args.at, args.model_directory, args.output)
+            result = predict(args.history, args.at, args.model_directory, args.output, model_name=args.model)
         elif args.command == 'control-example':
             result = make_control_example()
         else:
