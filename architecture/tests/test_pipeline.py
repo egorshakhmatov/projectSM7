@@ -18,7 +18,7 @@ from model import TrafficGRU
 
 
 class PipelineChecks(unittest.TestCase):
-    def history(self, path, count=8, gap=False):
+    def history(self, path, count=52, gap=False):
         start = datetime(2025, 1, 1, tzinfo=timezone.utc)
         rows = [dict(timestamp=(start+timedelta(minutes=15*(i+(1 if gap and i==7 else 0)))).isoformat(), delay_A=1, delay_B=2, delay_C=3) for i in range(count)]
         with path.open('w', encoding='utf-8', newline='') as stream:
@@ -56,19 +56,19 @@ class PipelineChecks(unittest.TestCase):
     def test_history_does_not_need_future_and_ignores_future_values(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'history.csv'
-            rows = self.history(path, 9)
+            rows = self.history(path, 53)
             with path.open('a', encoding='utf-8') as stream:
-                stream.write('2025-01-01T02:15:00+00:00,nan,-5,garbage\n')
-            x, at = p.read_history(path, rows[7]['timestamp'])
-            self.assertEqual(x.shape, (8,3))
-            self.assertEqual(at.isoformat(), rows[7]['timestamp'])
+                stream.write('2025-01-01T13:15:00+00:00,nan,-5,garbage\n')
+            x, at = p.read_history(path, rows[51]['timestamp'])
+            self.assertEqual(x.shape, (52,3))
+            self.assertEqual(at.isoformat(), rows[51]['timestamp'])
 
     def test_history_rejects_short_gapped_and_missing_origin(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'history.csv'
             self.history(path,7)
             with self.assertRaises(ValueError): p.read_history(path)
-            self.history(path,8,gap=True)
+            self.history(path,52,gap=True)
             with self.assertRaises(ValueError): p.read_history(path)
             self.history(path)
             with self.assertRaises(ValueError): p.read_history(path,'2025-01-01T01:46:00+00:00')
@@ -80,7 +80,7 @@ class PipelineChecks(unittest.TestCase):
             p.save_model(model,self.metadata(),folder)
             restored, _ = p.load_model(folder)
             with torch.inference_mode():
-                x = torch.zeros(1,8,3)
+                x = torch.zeros(1,52,3)
                 self.assertTrue(torch.equal(model(x),restored(x)))
             weights = Path(folder)/'best.pt'
             weights.write_bytes(weights.read_bytes()+b'changed')
@@ -101,14 +101,14 @@ class PipelineChecks(unittest.TestCase):
             self.history(history)
             original = history.read_bytes()
             result = p.predict(history,model_directory=directory,output_path=directory/'forecast.json')
-            self.assertEqual(result['target_time'],'2025-01-01T02:45:00+00:00')
+            self.assertEqual(result['target_time'],'2025-01-01T13:45:00+00:00')
             self.assertEqual(len(result['predicted_delays_minutes']),3)
             self.assertIn(result['selected_light'],'ABC')
             self.assertEqual(history.read_bytes(),original)
             with self.assertRaises(ValueError): p.predict(history,model_directory=directory,output_path=history)
 
     def test_cancelled_training_keeps_published_weights(self):
-        tiny = ([[[.1,.2,.3]]*8], [[.2,.3,.4]])
+        tiny = ([[[.1,.2,.3]]*52], [[.2,.3,.4]])
         cancel = threading.Event()
         cancel.set()
         with tempfile.TemporaryDirectory() as folder, patch.object(p,'load_split',return_value=tiny):
@@ -119,7 +119,7 @@ class PipelineChecks(unittest.TestCase):
             self.assertEqual((Path(folder)/'best.pt').read_bytes(),before)
 
     def test_training_never_requests_test_and_weights_select_validation(self):
-        tiny = ([[[.1,.2,.3]]*8]*3, [[.2,.3,.4]]*3)
+        tiny = ([[[.1,.2,.3]]*52]*3, [[.2,.3,.4]]*3)
         settings = p.configuration()
         settings['training']['max_epochs']=3
         losses = iter([.8,.4,.7,.5,.6,.4])

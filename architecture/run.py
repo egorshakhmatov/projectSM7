@@ -103,7 +103,7 @@ def run_data_command(argv: list[str]) -> int:
         summary = {}
         for split in COUNTS:
             X, y = load_split(split, args.directory)
-            summary[split] = {"X_shape": [len(X), 8, 3], "y_shape": [len(y), 3], "windows": len(X)}
+            summary[split] = {"X_shape": [len(X), 52, 3], "y_shape": [len(y), 3], "windows": len(X)}
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
@@ -151,16 +151,16 @@ def main() -> int:
     for name, help_text in DATA_COMMANDS.items():
         commands.add_parser(name, help=help_text)
     training = commands.add_parser("train", help="обучить выбранную модель по train и validation")
-    training.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
-    commands.add_parser('train-all', help='обучить GRU, TCN, MLP и ARIMA по очереди')
-    comparison = commands.add_parser('compare', help='сравнить все четыре модели на одинаковом test')
+    training.add_argument('--model', choices=('gru','ttm','arima'), default='gru')
+    commands.add_parser('train-all', help='обучить GRU, TTM и ARIMA по очереди')
+    comparison = commands.add_parser('compare', help='сравнить все три модели на одинаковом test')
     comparison.add_argument('--output-directory', type=Path)
     evaluation = commands.add_parser("evaluate", help="сравнить выбранную модель и базовый алгоритм на test")
-    evaluation.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
+    evaluation.add_argument('--model', choices=('gru','ttm','arima'), default='gru')
     evaluation.add_argument("--model-directory", type=Path)
     evaluation.add_argument("--output-directory", type=Path)
-    prediction = commands.add_parser("predict", help="прогноз по восьми наблюдениям")
-    prediction.add_argument('--model', choices=('gru','tcn','mlp','arima'), default='gru')
+    prediction = commands.add_parser("predict", help="прогноз по 52 наблюдениям")
+    prediction.add_argument('--model', choices=('gru','ttm','arima'), default='gru')
     prediction.add_argument("--history", type=Path)
     prediction.add_argument("--at", help="время t в ISO 8601 со смещением UTC")
     prediction.add_argument("--model-directory", type=Path)

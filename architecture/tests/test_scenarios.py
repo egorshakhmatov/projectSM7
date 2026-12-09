@@ -41,6 +41,30 @@ class ScenarioChecks(unittest.TestCase):
         altered=[{**r,**{f'delay_{d}':'999' for d in 'ABC'}} for r in rows]
         self.assertEqual(first,generate(altered,cal)[0])
 
+    def test_pems_groups_and_peak_contrasts(self):
+        data = json.loads((SCENARIOS/'pems/weekly.json').read_text())
+        sensors = sum(data['sensors'].values(), [])
+        self.assertEqual(len(sensors), 325)
+        self.assertEqual(len(set(sensors)), 325)
+        profiles = np.asarray(data['excess_by_weekday_slot_direction'])
+        self.assertEqual(profiles.shape, (7,96,3))
+        self.assertTrue(((0 <= profiles) & (profiles <= 2)).all())
+        contrast = profiles[:5,24:40].mean((0,1)) - profiles[:5,60:76].mean((0,1))
+        self.assertGreater(contrast[0], contrast[2])
+        self.assertGreater(contrast[2], contrast[1])
+
+    def test_pems_changes_delays_without_redrawing_incidents(self):
+        rows = self.fixture()
+        cal = json.loads((SCENARIOS/'calibration.json').read_text())
+        actual, report = generate(rows, cal)
+        flat = json.dumps({'excess_by_weekday_slot_direction': np.zeros((7,96,3)).tolist()})
+        with patch.object(Path, 'read_text', return_value=flat):
+            reference, other = generate(rows, cal)
+        self.assertNotEqual(actual, reference)
+        self.assertEqual(calendar_digest(actual), calendar_digest(reference))
+        self.assertEqual(report['accidents'], other['accidents'])
+        self.assertEqual(report['weather_episodes'], other['weather_episodes'])
+
     def test_departure_before_thursday_holiday_and_return_at_end_of_long_weekend(self):
         days=[date(2024,7,1)+timedelta(days=i) for i in range(14)]
         c=context_for_days(days,{date(2024,7,4)},np.random.default_rng(1))

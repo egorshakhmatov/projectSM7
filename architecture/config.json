@@ -1,9 +1,9 @@
 {
-  "specification_version": 2,
+  "specification_version": 3,
   "basis": "Согласованная постановка: задержки, шаг 15 минут, горизонт 60 минут",
   "device": "cpu",
   "input": {
-    "window_size": 8,
+    "window_size": 52,
     "feature_names": [
       "delay_A",
       "delay_B",

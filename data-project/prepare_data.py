@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parent
 FIELDS = ('timestamp', 'is_holiday', 'is_weekend', 'delay_A', 'delay_B', 'delay_C', 'split')
 DELAYS = ('delay_A', 'delay_B', 'delay_C')
 COUNTS = {'train': 49123, 'validation': 10526, 'test': 10527}
-WINDOW_COUNTS = {name: count - 11 for name, count in COUNTS.items()}
+WINDOW, HORIZON = 52, 4
+WINDOW_COUNTS = {name: count - WINDOW - HORIZON + 1 for name, count in COUNTS.items()}
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
 STEP = timedelta(minutes=15)
 
@@ -49,12 +50,15 @@ def check_rows(rows: list[dict]) -> None:
 
 
 def valid_origins(rows: list[dict]):
-    """Twelve contiguous timestamps in one split; no origin classes exist."""
-    times = [datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc) for row in rows]
-    for i in range(7, len(rows) - 4):
-        if all(rows[j]['split'] == rows[i]['split'] and times[j] == times[i] + STEP * (j-i)
-               for j in range(i - 7, i + 5)):
-            yield i
+    """Yield origins after 52 inputs and four future steps in a single split."""
+    previous = split = None
+    length = 0
+    for i, row in enumerate(rows):
+        stamp = datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc)
+        length = length + 1 if split == row['split'] and stamp - previous == STEP else 1
+        previous, split = stamp, row['split']
+        if length >= WINDOW + HORIZON:
+            yield i - HORIZON
 
 
 def load_data(directory: Path = ROOT):
@@ -74,13 +78,13 @@ def load_data(directory: Path = ROOT):
 
 
 def load_split(split: str, directory: Path = ROOT):
-    """Return X [N,8,3] and y [N,3] for the unified chronological split."""
+    """Return X [N,52,3] and y [N,3] for the unified chronological split."""
     if split not in COUNTS:
         raise ValueError(f'Unknown split: {split}')
     rows = load_data(directory)
     delays = [[float(row[key]) for key in DELAYS] for row in rows]
     origins = [i for i in valid_origins(rows) if rows[i]['split'] == split]
-    return [delays[i-7:i+1] for i in origins], [delays[i+4] for i in origins]
+    return [delays[i-WINDOW+1:i+1] for i in origins], [delays[i+HORIZON] for i in origins]
 
 
 def validate(directory: Path = ROOT):
@@ -185,8 +189,8 @@ def audit_external(csv_path: Path, as_of: datetime | None = None) -> dict:
     if not n:
         issue('error', 'EMPTY', 'Нет наблюдений.')
     for split in COUNTS:
-        if splits[split] < 12:
-            issue('error', 'INSUFFICIENT_WINDOW', f'{split}: необходимо не менее 12 последовательных строк для окна 8 + горизонт 4.')
+        if splits[split] < WINDOW + HORIZON:
+            issue('error', 'INSUFFICIENT_WINDOW', f'{split}: необходимо не менее {WINDOW + HORIZON} последовательных строк для окна {WINDOW} + горизонт {HORIZON}.')
         if n and abs(splits[split] / n - {'train': .70, 'validation': .15, 'test': .15}[split]) > .05:
             issue('warning', 'SPLIT_RATIO', f'{split}: доля отклоняется более чем на 5 процентных пунктов от 70/15/15.')
 
@@ -222,7 +226,7 @@ def audit_external(csv_path: Path, as_of: datetime | None = None) -> dict:
     rejected = any(item['level'] == 'error' for item in problems.values())
     if not rejected:
         for split in COUNTS:
-            metrics[split]['candidate_windows_before_provenance'] = max(0, splits[split] - 11)
+            metrics[split]['candidate_windows_before_provenance'] = max(0, splits[split] - WINDOW - HORIZON + 1)
     return {'status': 'rejected' if rejected else 'manual_review_required', 'rows': n,
             'columns': list(header), 'as_of_utc': cutoff.isoformat(),
             'first_utc': earliest.isoformat() if earliest else None,

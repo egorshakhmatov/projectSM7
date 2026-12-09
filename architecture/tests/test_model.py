@@ -21,7 +21,7 @@ class ModelChecks(unittest.TestCase):
         model = TrafficGRU().eval()
         with torch.inference_mode():
             for batch in (1, 7):
-                predictions = model(torch.zeros(batch, 8, 3))
+                predictions = model(torch.zeros(batch, 52, 3))
                 self.assertEqual(tuple(predictions.shape), (batch, 3))
                 self.assertTrue(torch.isfinite(predictions).all())
                 self.assertTrue((predictions >= 0).all())
@@ -29,7 +29,7 @@ class ModelChecks(unittest.TestCase):
     @unittest.skipIf(torch is None, 'PyTorch is not installed')
     def test_reject_wrong_window_or_feature_count(self):
         model = TrafficGRU()
-        for shape in ((8, 3), (1, 7, 3), (1, 8, 4)):
+        for shape in ((52, 3), (1, 7, 3), (1, 52, 4)):
             with self.assertRaises(ValueError):
                 model(torch.zeros(*shape))
 

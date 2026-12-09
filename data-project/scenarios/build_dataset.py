@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 DELAYS = ['delay_A', 'delay_B', 'delay_C']
 FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
 SEED = 20261205
-SCENARIO_VERSION = 2
+SCENARIO_VERSION = 3
 BALANCED_DAY_PROBABILITY = .02
 MONTH_DEMAND = [1.05, 1.03, 1.0, 1.0, .97, .88, .82, .86, 1.02, 1.04, 1.08, 1.18]
 SEASONS = ('winter', 'spring', 'summer', 'autumn')
@@ -182,6 +182,11 @@ def generate(rows, calibration, seed=SEED):
     blocked_until=np.zeros(3,dtype=int); incident_rate=np.zeros(3); recovery=np.ones(3)*4
     load=np.ones(3); weather_until=-1; weather_start=-1; weather='dry'; strength=0.
     weather_events=[]; accidents=[]; result=[]; weather_counts=Counter()
+    weekly = np.asarray(json.loads((HERE/'pems/weekly.json').read_text())['excess_by_weekday_slot_direction'])
+    if weekly.shape != (7, 96, 3) or not np.isfinite(weekly).all() or np.any((weekly < 0) | (weekly > 2)):
+        raise ValueError('Invalid PEMS-BAY profile')
+    # Preserve the background scale of each approach on an ordinary week.
+    factors = 1 + .30 * (weekly - weekly.mean(axis=(0, 1)))
     near_uniform_steps=0;season_totals=np.zeros(4)
     for i,(t,row) in enumerate(zip(stamps,rows)):
         hour=t.hour+t.minute/60; day=t.date(); info=context[day]; weekend=int(t.weekday()>=5)
@@ -232,6 +237,9 @@ def generate(rows, calibration, seed=SEED):
         leisure=.10*seasonal['summer_leisure']*weekend*np.exp(-.5*((hour-14)/2.8)**2)
         background+=leisure*load
         background=background*(1+capacity_effect)+travel_pressure+anticipation+shopping
+        # Holiday traffic follows the Sunday profile. Keep the crash queue unscaled.
+        slot = 4*t.hour + t.minute//15
+        background *= factors[6 if info['holiday'] else t.weekday(), slot]
         risk=.0016*(.25+.75*activity)*(1+2*capacity_effect)
         event=draw_accident(accident_rng,risk,load)
         if event is not None:
@@ -276,7 +284,8 @@ def build(calibration, output=ROOT):
     metadata=dict(schema_version=2,dataset_kind='unified_calibrated_scenario',rows=len(result),
                   scenario_version=SCENARIO_VERSION,builder_sha256_lf=digest(__file__),
                   csv_sha256_lf=digest(path/'traffic_delays.csv'),calendar_sha256=before,
-                  window_counts={s:n-11 for s,n in counts.items()},seed=SEED,
+                  pems_profile_sha256=digest(HERE/"pems/weekly.json"),pems_weight=.30,
+                  window_counts={s:n-55 for s,n in counts.items()},seed=SEED,
                   calibration_sha256=digest(HERE/'calibration.json'),
                   methodology='scenarios/README.md',calendar='Existing America/Chicago timestamps and US holiday/weekend flags unchanged')
     (path/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')

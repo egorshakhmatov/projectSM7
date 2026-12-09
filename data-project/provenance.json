@@ -2,14 +2,16 @@
   "schema_version": 2,
   "dataset_kind": "unified_calibrated_scenario",
   "rows": 70176,
-  "scenario_version": 2,
-  "builder_sha256_lf": "f5f9a51c337170a33ab171549c0fc7471a9737033f623734dd1f8ae43078adc2",
-  "csv_sha256_lf": "504b09d32eefe55de057baff9832278def158082e23389790876a72941b3a2a0",
+  "scenario_version": 3,
+  "builder_sha256_lf": "900e984023d1ba300da9295f460806fb4f0be8da58ee64bfcfdc7141179aa43c",
+  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
   "calendar_sha256": "6379bf86075b229259959ddbc124ac815553a32c92411e58c0b7684a2c8679e8",
+  "pems_profile_sha256": "a1e9952d4219346a9d15b05a3c874b410454cc67443f4e792bbb71e4bcaede91",
+  "pems_weight": 0.3,
   "window_counts": {
-    "train": 49112,
-    "validation": 10515,
-    "test": 10516
+    "train": 49068,
+    "validation": 10471,
+    "test": 10472
   },
   "seed": 20261205,
   "calibration_sha256": "9369d4caae572ccd1211482115d9ecaf14c620cebaac0b71b907c6e46ff938e8",

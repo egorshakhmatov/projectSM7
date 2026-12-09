@@ -13,7 +13,7 @@ import torch
 import comparison
 import pipeline
 from arima_training import fit_arima
-from model import CausalBlock, MODEL_NAMES, create_model
+from model import MODEL_NAMES, create_model
 
 
 class DirectionMetricChecks(unittest.TestCase):
@@ -32,36 +32,37 @@ class DirectionMetricChecks(unittest.TestCase):
 
 class ComparisonModelChecks(unittest.TestCase):
     def test_neural_shapes_gradients_and_nonnegative_outputs(self):
-        for name in ('tcn','mlp'):
+        for name in ('gru','ttm'):
             with self.subTest(model=name):
                 model = create_model(name)
-                x = torch.rand(3,8,3)
+                x = torch.rand(3,52,3)
                 loss = model(x).square().mean()
                 loss.backward()
                 self.assertEqual(tuple(model(x[:1]).shape), (1,3))
                 self.assertTrue(torch.all(model(x) >= 0))
                 self.assertTrue(any(parameter.grad is not None and parameter.grad.abs().sum() > 0 for parameter in model.parameters()))
 
-    def test_tcn_block_cannot_read_future_positions(self):
-        block = CausalBlock(3,16,2)
-        x = torch.rand(2,8,3).transpose(1,2)
+    def test_ttm_uses_oldest_observation_and_only_trains_hour_head(self):
+        model = create_model('ttm')
+        self.assertEqual(sum(p.numel() for p in model.parameters() if p.requires_grad), 225)
+        x = torch.ones(1,52,3)
         changed = x.clone()
-        changed[:,:,4:] += 100
-        with torch.inference_mode():
-            self.assertTrue(torch.equal(block(x)[:,:,:4], block(changed)[:,:,:4]))
+        changed[:,0,0] = 4
+        self.assertFalse(torch.equal(model(x), model(changed)))
+        torch.testing.assert_close(model(x)[:,1:], model(changed)[:,1:])
+        with self.assertRaises(ValueError):
+            model(x[:,1:])
 
-    def test_tcn_receptive_field_includes_oldest_input(self):
-        model = create_model('tcn')
-        for parameter in model.parameters():
-            torch.nn.init.constant_(parameter, .1)
-        x = torch.zeros(1,8,3)
-        changed = x.clone()
-        changed[:,0,:] = 1
-        self.assertTrue(torch.all(model(changed) > model(x)))
+    def test_ttm_cached_features_match_direct_forecast(self):
+        model = create_model('ttm')
+        x = torch.rand(7,52,3)
+        cached = model.features(x)
+        torch.testing.assert_close(model.readout(cached), model(x))
+        torch.testing.assert_close(model(x[:1]), model(x)[:1])
 
     def test_all_new_models_train_without_test_and_roundtrip(self):
         generator = np.random.default_rng(4)
-        x = generator.uniform(.1,1,(12,8,3)).tolist()
+        x = generator.uniform(.1,1,(12,52,3)).tolist()
         y = generator.uniform(.1,1,(12,3)).tolist()
         tiny = (x,y)
         original_configuration = pipeline.configuration
@@ -69,7 +70,7 @@ class ComparisonModelChecks(unittest.TestCase):
             result = original_configuration(name)
             result['training']['max_epochs'] = 1
             return result
-        for name in ('tcn','mlp','arima'):
+        for name in ('ttm','arima'):
             with self.subTest(model=name), tempfile.TemporaryDirectory() as directory:
                 with patch.object(pipeline,'configuration',side_effect=config), patch.object(pipeline,'load_split',return_value=tiny) as loader:
                     summary = pipeline.train(output_directory=directory, model_name=name)
@@ -83,8 +84,8 @@ class ComparisonModelChecks(unittest.TestCase):
 
     def test_arima_recovers_known_autoregression_and_forecasts_four_steps(self):
         rng = np.random.default_rng(3)
-        x = rng.uniform(0,3,(40,8,3))
-        for index in range(1,8):
+        x = rng.uniform(0,3,(40,52,3))
+        for index in range(1,52):
             x[:,index,:] = .2 + .7*x[:,index-1,:]
         target = x[:,-1,:].copy()
         for _ in range(4):
@@ -96,7 +97,7 @@ class ComparisonModelChecks(unittest.TestCase):
     def test_cancelled_arima_does_not_publish(self):
         cancel = threading.Event()
         cancel.set()
-        tiny = ([[[.1,.2,.3]]*8]*6, [[.2,.3,.4]]*6)
+        tiny = ([[[.1,.2,.3]]*52]*6, [[.2,.3,.4]]*6)
         with tempfile.TemporaryDirectory() as folder, patch.object(pipeline,'load_split',return_value=tiny):
             marker = Path(folder)/'best.pt'
             marker.write_bytes(b'previous-model')
@@ -119,14 +120,14 @@ class ComparisonProtocolChecks(unittest.TestCase):
             self.assertEqual(json.loads((Path(folder)/'metrics.json').read_text(encoding='utf-8')), result)
 
     def test_missing_model_stops_before_test_access(self):
-        with patch.object(comparison,'load_model',side_effect=ValueError('Нет TCN')), patch.object(comparison,'evaluate') as evaluation:
+        with patch.object(comparison,'load_model',side_effect=ValueError('Нет TTM')), patch.object(comparison,'evaluate') as evaluation:
             with self.assertRaises(ValueError):
                 comparison.evaluate_comparison()
             evaluation.assert_not_called()
 
     def test_inconsistent_baseline_preserves_previous_comparison(self):
         wrong = pipeline.metrics([[1,2,3]],[[3,2,1]])
-        with tempfile.TemporaryDirectory() as folder, patch.object(comparison,'load_model'), patch.object(comparison,'evaluate',side_effect=lambda **kw:self.report(kw['model_name'],wrong if kw['model_name']=='mlp' else None)):
+        with tempfile.TemporaryDirectory() as folder, patch.object(comparison,'load_model'), patch.object(comparison,'evaluate',side_effect=lambda **kw:self.report(kw['model_name'],wrong if kw['model_name']=='ttm' else None)):
             saved = Path(folder)/'metrics.json'
             saved.write_text('previous',encoding='utf-8')
             with self.assertRaises(ValueError):

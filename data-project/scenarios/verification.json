@@ -1,6 +1,6 @@
 {
-  "checked_on": "2026-12-06",
-  "scenario_version": 2,
+  "checked_on": "2026-12-09",
+  "scenario_version": 3,
   "calendar_and_split_identical_to_previous": true,
   "rows": 70176,
   "schema": [
@@ -13,12 +13,20 @@
     "split"
   ],
   "reproduction_byte_identical": true,
-  "changed_delay_rows": 70176,
-  "csv_sha256_lf": "504b09d32eefe55de057baff9832278def158082e23389790876a72941b3a2a0",
+  "changed_delay_rows": 70143,
+  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
   "balanced_days": 11,
   "unequal_days": 721,
   "near_uniform_flow_fraction": 0.013437642498860008,
   "all_four_seasons_present": true,
   "accidents": 82,
-  "weather_episodes": 511
+  "weather_episodes": 511,
+  "pems_reproduction": true,
+  "previous_csv_sha256_lf": "504b09d32eefe55de057baff9832278def158082e23389790876a72941b3a2a0",
+  "mean_absolute_change_seconds": [
+    0.8049424504103909,
+    1.2800153043775628,
+    0.26627967852257217
+  ],
+  "changed_minimum": 1760
 }
