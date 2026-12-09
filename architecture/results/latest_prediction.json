@@ -1,12 +1,12 @@
 {
   "forecast_origin": "2025-12-31T17:45:00-06:00",
-  "target_time": "2026-01-01T00:45:00+00:00",
+  "target_time": "2025-12-31T18:45:00-06:00",
   "predicted_delays_minutes": [
     0.5850201845169067,
     1.0999608039855957,
     0.3291251063346863
   ],
   "selected_light": "C",
-  "model_run_id": "20261209T185300Z-e90740e5",
+  "model_run_id": "20261209T193440Z-0d98a164",
   "model_name": "gru"
 }

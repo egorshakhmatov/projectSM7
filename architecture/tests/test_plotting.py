@@ -14,7 +14,7 @@ class PlotChecks(unittest.TestCase):
         stamps=[datetime(2025,12,1,tzinfo=timezone.utc)+timedelta(minutes=15*i) for i in range(8)]
         figure,axes=delay_figure(stamps,np.ones((8,3)))
         label=axes[-1].xaxis.get_major_formatter()(mdates.date2num(stamps[0]))
-        self.assertEqual(label,'01.12.2025\n00:00')
+        self.assertEqual(label,'30.11.2025\n18:00')
         self.assertEqual(len(figure.axes),3)
         self.assertTrue(all(len(axis.lines[0].get_ydata())==8 for axis in axes))
 

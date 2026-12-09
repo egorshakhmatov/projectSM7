@@ -1,12 +1,12 @@
 {
   "model_name": "gru",
-  "run_id": "20261209T185300Z-e90740e5",
+  "run_id": "20261209T193440Z-0d98a164",
   "best_epoch": 16,
   "validation_mse": 0.02151118905236638,
   "epochs": 21,
-  "seconds": 133.45,
+  "seconds": 135.45,
   "model_directory": "models",
-  "history": "results/runs/20261209T185300Z-e90740e5/training_history.json",
-  "learning_curve": "results/runs/20261209T185300Z-e90740e5/learning_curve.png",
+  "history": "results/runs/20261209T193440Z-0d98a164/training_history.json",
+  "learning_curve": "results/runs/20261209T193440Z-0d98a164/learning_curve.png",
   "test_used_for_selection": false
 }

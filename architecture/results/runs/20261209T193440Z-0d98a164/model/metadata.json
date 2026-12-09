@@ -1,0 +1,66 @@
+{
+  "artifact_version": 1,
+  "run_id": "20261209T193440Z-0d98a164",
+  "created_at_utc": "2026-12-09T19:34:40.475289+00:00",
+  "input": {
+    "window_size": 52,
+    "feature_names": [
+      "delay_A",
+      "delay_B",
+      "delay_C"
+    ],
+    "units": "minutes",
+    "step_minutes": 15,
+    "horizon_minutes": 60
+  },
+  "model": {
+    "type": "GRU",
+    "input_size": 3,
+    "hidden_size": 32,
+    "num_layers": 1,
+    "bidirectional": false,
+    "bias": true,
+    "dropout": 0,
+    "batch_first": true,
+    "output_size": 3,
+    "output_activation": "softplus"
+  },
+  "training": {
+    "seed": 42,
+    "loss": "MSELoss",
+    "optimizer": "Adam",
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "drop_last": false,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "checkpoint_selection": "minimum_validation_loss_earliest_tie"
+  },
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "provenance_sha256": "b543338a0cecf898225e6fe7db51f542dafc13f41e0f6a4b49c0269b07989444",
+  "versions": {
+    "torch": "2.9.1+cpu",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "matplotlib": "3.10.7"
+  },
+  "code": {
+    "commit": "e20d821dc25ac5e9921d6cc6bb17b40c62ed2f19",
+    "working_tree_dirty": true
+  },
+  "train_examples": 49068,
+  "validation_examples": 10471,
+  "test_used_for_selection": false,
+  "source_sha256": {
+    "pipeline.py": "b0f2e41b929d2003dff1a21675f0e43f7216d0af3af2442ba8a45e3c818ca027",
+    "model.py": "0c9041a339e5eef08f24864e4d5bd3e4c3f6641d51e9905dc33d8b7085e6cc56",
+    "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e",
+    "ttm/full.py": "32edd237e27c38c39ad17061e6d903a4ff9e72ed8cd242422835212cf23e85f3"
+  },
+  "source_hash_line_endings": "LF",
+  "cpu_threads": 2,
+  "training_device": "cpu",
+  "best_epoch": 16,
+  "validation_mse": 0.02151118905236638,
+  "weights_sha256": "3fb4e6757e0028c239676413459ddd14b0fff9c9eb8c2eaec0570a3096ce1272"
+}

@@ -1,5 +1,5 @@
 """Date-time plots for canonical delays and the learning curve."""
-from datetime import datetime, timezone
+from datetime import datetime
 import os
 from pathlib import Path
 import sys
@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parent
 os.environ['MPLCONFIGDIR'] = str(ROOT / '.runtime' / 'matplotlib')
 (Path(os.environ['MPLCONFIGDIR'])).mkdir(parents=True, exist_ok=True)
 sys.path.insert(0, str(ROOT.parent / 'data-project'))
-from prepare_data import DELAYS, load_data
+from prepare_data import PROJECT_TZ, DELAYS, load_data
 
 import matplotlib.dates as mdates
 from matplotlib.figure import Figure
@@ -19,7 +19,7 @@ COLORS = ['#176a9b', '#d0711e', '#27805a']
 
 def delay_series():
     rows = load_data()
-    stamps = [datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc) for row in rows]
+    stamps = [datetime.fromisoformat(row['timestamp']).astimezone(PROJECT_TZ) for row in rows]
     values = np.asarray([[float(row[name]) for name in DELAYS] for row in rows])
     return stamps, values
 
@@ -41,10 +41,10 @@ def delay_figure(stamps, values, start=None, end=None):
         axis.grid(alpha=.22)
         axis.legend(loc='upper right', frameon=False)
         axis.spines[['top', 'right']].set_visible(False)
-        axis.format_xdata = mdates.DateFormatter('%d.%m.%Y %H:%M:%S UTC', tz=timezone.utc)
-    axes[-1].xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=7, tz=timezone.utc))
-    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%d.%m.%Y\n%H:%M', tz=timezone.utc))
-    axes[-1].set_xlabel('Полная дата и время (UTC) · шаг наблюдений 15 минут')
+        axis.format_xdata = mdates.DateFormatter('%d.%m.%Y %H:%M:%S UTC−06:00', tz=PROJECT_TZ)
+    axes[-1].xaxis.set_major_locator(mdates.AutoDateLocator(minticks=3, maxticks=7, tz=PROJECT_TZ))
+    axes[-1].xaxis.set_major_formatter(mdates.DateFormatter('%d.%m.%Y\n%H:%M', tz=PROJECT_TZ))
+    axes[-1].set_xlabel('Полная дата и время (UTC−06:00) · шаг наблюдений 15 минут')
     figure.suptitle('Задержки трёх направлений во времени', fontsize=19, fontweight='bold')
     figure.supxlabel('Единый сценарный ряд: суточные профили, календарь, сезонность, погода и ДТП.', fontsize=10)
     return figure, axes
@@ -66,11 +66,12 @@ def save_delay_plot(output=None, start=None, end=None):
 
 
 def save_learning_curve(history, path, model_name='gru'):
+    from model import MODEL_LABELS
     figure = Figure(figsize=(10, 5), dpi=120, layout='constrained')
     axis = figure.subplots()
     axis.plot([row['epoch'] for row in history], [row['train_mse'] for row in history], label='Train', color=COLORS[0])
     axis.plot([row['epoch'] for row in history], [row['validation_mse'] for row in history], label='Validation', color=COLORS[1])
-    axis.set(title=f'Обучение {model_name.upper()} · тест не используется для выбора эпохи', xlabel='Эпоха', ylabel='Средняя квадратичная ошибка, мин²')
+    axis.set(title=f'Обучение {MODEL_LABELS[model_name]} · тест не используется для выбора эпохи', xlabel='Эпоха', ylabel='Средняя квадратичная ошибка, мин²')
     axis.grid(alpha=.2)
     axis.legend()
     path = Path(path)
@@ -90,7 +91,7 @@ def open_delay_chart(parent):
     window.geometry('1200x850')
     controls = ttk.Frame(window, padding=10)
     controls.pack(fill='x')
-    ttk.Label(controls, text='Период (UTC), ГГГГ-ММ-ДД ЧЧ:ММ:').pack(side='left')
+    ttk.Label(controls, text='Период (UTC−06:00), ГГГГ-ММ-ДД ЧЧ:ММ:').pack(side='left')
     start_var, end_var = tk.StringVar(value=stamps[0].strftime('%Y-%m-%d %H:%M')), tk.StringVar(value=stamps[-1].strftime('%Y-%m-%d %H:%M'))
     ttk.Entry(controls, textvariable=start_var, width=19).pack(side='left', padx=6)
     ttk.Label(controls, text='—').pack(side='left')
@@ -102,8 +103,8 @@ def open_delay_chart(parent):
     current = {}
     def redraw():
         try:
-            start = datetime.strptime(start_var.get().strip(), '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc)
-            end = datetime.strptime(end_var.get().strip(), '%Y-%m-%d %H:%M').replace(tzinfo=timezone.utc)
+            start = datetime.strptime(start_var.get().strip(), '%Y-%m-%d %H:%M').replace(tzinfo=PROJECT_TZ)
+            end = datetime.strptime(end_var.get().strip(), '%Y-%m-%d %H:%M').replace(tzinfo=PROJECT_TZ)
             figure, axes = delay_figure(stamps, values, start, end)
             for widget in host.winfo_children():
                 widget.destroy()
@@ -117,7 +118,7 @@ def open_delay_chart(parent):
                 position = int(np.searchsorted(numbers, event.xdata))
                 choices = [i for i in (position-1, position) if 0 <= i < len(stamps)]
                 index = min(choices, key=lambda i: abs(numbers[i]-event.xdata))
-                status.set(f'{stamps[index]:%d.%m.%Y %H:%M:%S} UTC   |   A: {values[index,0]:.4f} мин   B: {values[index,1]:.4f} мин   C: {values[index,2]:.4f} мин')
+                status.set(f'{stamps[index]:%d.%m.%Y %H:%M:%S} UTC−06:00   |   A: {values[index,0]:.4f} мин   B: {values[index,1]:.4f} мин   C: {values[index,2]:.4f} мин')
             canvas.mpl_connect('motion_notify_event', hover)
             canvas.draw()
             current['figure'] = figure

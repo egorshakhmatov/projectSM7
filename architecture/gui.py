@@ -1,6 +1,7 @@
 """Button-based desktop interface for training, evaluation, forecasting and plots."""
 import json
-from datetime import datetime, timezone
+from datetime import datetime
+from pipeline import PROJECT_TZ
 from pathlib import Path
 import queue
 import threading
@@ -18,23 +19,23 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 Нажмите «Проверить данные» и дождитесь сообщения «Данные проверены». Программа проверит файл и последовательность наблюдений.
 
 2. Посмотрите график — при необходимости
-Нажмите «График задержек по времени». Выберите период, чтобы рассмотреть изменения задержек A, B и C. Даты и время на графике указаны в UTC.
+Нажмите «График задержек по времени». Выберите период, чтобы рассмотреть изменения задержек A, B и C. Даты и время на графике указаны в UTC−06:00.
 
 3. Подготовьте модель
 Готовые модели уже входят в проект — можно сразу перейти к шагу 4 или 5.
-В списке «Модель» выберите GRU, TTM или ARIMA для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все три по очереди. Тест при обучении не используется.
-TTM (IBM TinyTimeMixer) работает на вашем ПК. При обучении программа заново настраивает выходной слой IBM по данным СМ7 и сохраняет лучшие веса в models/ttm/best.pt. Для прогноза повторять обучение не нужно.
+В списке «Модель» выберите GRU, ARIMA, TTM Full или TTM Full + Channel-Mixing для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все четыре по очереди. Тест при обучении не используется.
+Обе TTM начинают с весов IBM и обучают все слои, участвующие в часовом прогнозе. TTM Full работает с каждой дорогой отдельно. TTM Full + Channel-Mixing учитывает влияние соседних направлений. Лучшие веса сохраняются в models/ttm_full и models/ttm_mix. Повторять обучение перед прогнозом не нужно.
 Новая модель заменяет сохранённую после успешного обучения. Остановка прерывает текущую модель: её прежняя версия остаётся. При обучении всех уже завершённые модели сохраняются.
 
 4. Посмотрите качество
-Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TTM, ARIMA и последние значения на одинаковых примерах. Нужны все три обученные модели: если какой-то нет, нажмите «Обучить все модели».
+Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и последние значения на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
 Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
-Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TTM, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
+Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
 В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и минимум 52 последовательных наблюдения с шагом 15 минут. Задержки задаются в минутах.
-Оставьте поле «Время t» пустым, чтобы использовать последние 52 строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00+00:00.
+Оставьте поле «Время t» пустым, чтобы использовать последние 52 строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00-06:00.
 Нажмите «Получить прогноз»: программа покажет задержки A, B и C через 60 минут и направление с наименьшей прогнозируемой задержкой.
 
 ГДЕ СМОТРЕТЬ РЕЗУЛЬТАТЫ
@@ -88,13 +89,13 @@ class Application:
         frame = ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='СМ7 · Прогноз задержек',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(frame,text='52 наблюдения → GRU / TTM / ARIMA → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
+        ttk.Label(frame,text='52 наблюдения → GRU / ARIMA / TTM Full / TTM Full + Channel-Mixing → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
         self.notice = tk.StringVar(value='Выберите действие. Среда подготовлена автоматически.')
         ttk.Label(frame,textvariable=self.notice,wraplength=1000).pack(anchor='w',pady=(0,12))
         selector_row = ttk.Frame(frame)
         selector_row.pack(fill='x',pady=(0,6))
         ttk.Label(selector_row,text='Модель для обучения и прогноза:').pack(side='left',padx=(0,12))
-        self.model_selector = ttk.Combobox(selector_row,values=[MODEL_LABELS[name] for name in MODEL_NAMES],state='readonly',width=12)
+        self.model_selector = ttk.Combobox(selector_row,values=[MODEL_LABELS[name] for name in MODEL_NAMES],state='readonly',width=32)
         self.model_selector.current(0)
         self.model_selector.pack(side='left')
         buttons = ttk.Frame(frame)
@@ -114,7 +115,7 @@ class Application:
         for column in range(3): buttons.columnconfigure(column,weight=1)
         self.bar = ttk.Progressbar(frame,mode='indeterminate')
         self.cancel_button = ttk.Button(frame,text='Остановить обучение',command=self.request_cancel,state='disabled')
-        ttk.Label(frame,text='Единый учебный ряд задержек. Даты и время показаны в UTC.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
+        ttk.Label(frame,text='Единый учебный ряд задержек. Даты и время показаны в UTC−06:00.',wraplength=1000).pack(side='bottom',anchor='w',pady=(10,0))
         self.tabs = ttk.Notebook(frame)
         self.tabs.pack(fill='both',expand=True,pady=(12,0))
         self.log_tab = ttk.Frame(self.tabs)
@@ -190,7 +191,7 @@ class Application:
                     f'MSE validation: {result["validation_mse"]:.6f} мин²\nЭпох выполнено: {result["epochs"]}\n'
                     f'Длительность: {result["seconds"]:.1f} с\n\nЛучшие веса сохранены. Можно получить прогноз или отдельно оценить качество.\n'
                     f'График обучения: {result["learning_curve"]}\nТест не использовался при выборе эпохи.')
-        self.run_job(f'Обучение {name.upper()} на train и validation…',operation,training=True)
+        self.run_job(f'Обучение {MODEL_LABELS[name]} на train и validation…',operation,training=True)
 
     def start_all_training(self):
         def operation(progress):
@@ -198,16 +199,16 @@ class Application:
             results = train_all(progress,self.cancel)
             lines = ['ВСЕ МОДЕЛИ ОБУЧЕНЫ', '']
             for name, result in results.items():
-                lines.append(f'{name.upper()}: MSE validation {result["validation_mse"]:.6f} мин²; {result["seconds"]:.1f} с')
+                lines.append(f'{MODEL_LABELS[name]}: MSE validation {result["validation_mse"]:.6f} мин²; {result["seconds"]:.1f} с')
             lines.append('\nНажмите «Оценить качество на тесте» для общей таблицы сравнения.')
             return '\n'.join(lines)
-        self.run_job('Последовательное обучение GRU, TTM и ARIMA…',operation,training=True)
+        self.run_job('Последовательное обучение GRU, ARIMA и обеих TTM…',operation,training=True)
 
     def start_evaluation(self):
         def operation(progress):
             from comparison import evaluate_comparison
             return evaluate_comparison(progress=progress)
-        self.run_job('Сравнение GRU, TTM, ARIMA и последних значений…',operation,on_success=self.show_evaluation)
+        self.run_job('Сравнение GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и последних значений…',operation,on_success=self.show_evaluation)
 
     def build_metrics_tab(self):
         self.metrics_notice = tk.StringVar(value='Нажмите «Оценить качество на тесте», чтобы рассчитать показатели.')
@@ -224,7 +225,7 @@ class Application:
         panes.add(help_frame,weight=1)
         columns = ('metric',*MODEL_NAMES,'baseline')
         self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=8)
-        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in MODEL_NAMES),'Последние значения'),(330,115,115,115,165)):
+        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in MODEL_NAMES),'Последние значения'),(320,85,85,105,230,165)):
             self.metrics_table.heading(column,text=label)
             self.metrics_table.column(column,width=width,minwidth=width,stretch=column=='metric',anchor='w' if column=='metric' else 'center')
         self.metrics_table.grid(row=0,column=0,sticky='nsew')
@@ -264,7 +265,7 @@ class Application:
         self.metrics_table.configure(columns=('metric',*names),displaycolumns='#all')
         for name in ('metric',*names):
             self.metrics_table.heading(name,text='Показатель' if name=='metric' else MODEL_LABELS[name])
-            width = 330 if name=='metric' else 165 if name=='baseline' else 115
+            width = {'metric':320,'baseline':165,'ttm_mix':230,'ttm_full':105}.get(name,85)
             self.metrics_table.column(name,width=width,minwidth=width,stretch=name=='metric',anchor='w' if name=='metric' else 'center')
         self.metrics_table.delete(*self.metrics_table.get_children())
         for values in evaluation_rows(self.evaluation_result['groups'][group]):
@@ -282,7 +283,7 @@ class Application:
     def prediction_dialog(self):
         dialog=tk.Toplevel(self.window)
         model_name = MODEL_NAMES[self.model_selector.current()]
-        dialog.title(f'{model_name.upper()} — прогноз задержек через час')
+        dialog.title(f'{MODEL_LABELS[model_name]} — прогноз задержек через час')
         dialog.geometry('760x275')
         frame=ttk.Frame(dialog,padding=16)
         frame.pack(fill='both',expand=True)
@@ -298,7 +299,7 @@ class Application:
         ttk.Button(row,text='Выбрать файл',command=browse).pack(side='right')
         ttk.Label(frame,text='Время t: ISO 8601 со смещением UTC; пусто — последняя строка истории').pack(anchor='w',pady=(10,4))
         ttk.Entry(frame,textvariable=at).pack(fill='x')
-        ttk.Label(frame,text='Пример: 2025-12-01T12:00:00+00:00. Нужны 52 строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
+        ttk.Label(frame,text='Пример: 2025-12-01T12:00:00-06:00. Нужны 52 строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
         def submit():
             history_file=Path(path.get())
             origin=at.get().strip() or None
@@ -307,8 +308,8 @@ class Application:
                 from pipeline import predict
                 result=predict(history_file,origin,output_path=ROOT/'results/latest_prediction.json',model_name=model_name)
                 values=result['predicted_delays_minutes']
-                display_time=lambda value: datetime.fromisoformat(value).astimezone(timezone.utc).strftime('%d.%m.%Y %H:%M:%S UTC')
-                return (f'ПРОГНОЗ ЗАДЕРЖЕК · {model_name.upper()}\n\nПоследнее наблюдение: {display_time(result["forecast_origin"])}\n'
+                display_time=lambda value: datetime.fromisoformat(value).astimezone(PROJECT_TZ).strftime('%d.%m.%Y %H:%M:%S UTC−06:00')
+                return (f'ПРОГНОЗ ЗАДЕРЖЕК · {MODEL_LABELS[model_name]}\n\nПоследнее наблюдение: {display_time(result["forecast_origin"])}\n'
                         f'Прогноз на: {display_time(result["target_time"])}\n\nA: {values[0]:.4f} мин\nB: {values[1]:.4f} мин\nC: {values[2]:.4f} мин\n\n'
                         f'Рекомендуемое направление: {result["selected_light"]}\n\nСохранено в results/latest_prediction.json.\nБудущая фактическая строка не использовалась.')
             self.run_job('Прогноз по сохранённой модели…',operation)

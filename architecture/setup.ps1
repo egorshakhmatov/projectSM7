@@ -35,6 +35,27 @@ try {
     $bootstrapExit = $LASTEXITCODE
     $ErrorActionPreference = 'Stop'
     if ($bootstrapExit -ne 0) { throw 'Подготовка Python/pip или зависимостей не завершена. Подробности: .runtime/setup.log.' }
+    # Optional machine-local CUDA build. Keep the verified CPU venv as fallback.
+    $cudaSetting = Join-Path $runtimeDir 'cuda-path.txt'
+    if (Test-Path -LiteralPath $cudaSetting -PathType Leaf) {
+        $cudaDir = (Get-Content -LiteralPath $cudaSetting -Encoding UTF8 -Raw).Trim()
+        if ($cudaDir -and (Test-Path -LiteralPath (Join-Path $cudaDir 'torch') -PathType Container)) {
+            $pythonConsole = Join-Path $projectRoot '.venv\Scripts\python.exe'
+            $previousPath = $env:PYTHONPATH
+            $env:PYTHONPATH = $cudaDir
+            $env:CUBLAS_WORKSPACE_CONFIG = ':4096:8'
+            $ErrorActionPreference = 'Continue'
+            & $pythonConsole -c "import torch, sys; sys.exit(0 if torch.__version__ == '2.9.1+cu128' and torch.cuda.is_available() and torch.ones(1, device='cuda').item() == 1 else 1)" 2>&1 | Out-Null
+            $gpuExit = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($gpuExit -ne 0) {
+                $env:PYTHONPATH = $previousPath
+                Write-Host 'Ускорение CUDA недоступно. Программа использует процессор.'
+            } else {
+                Write-Host 'Для полного обучения TTM доступна видеокарта NVIDIA.'
+            }
+        }
+    }
     if (-not $PrepareOnly) {
         $pythonWindowless = Join-Path $projectRoot '.venv\Scripts\pythonw.exe'
         $appProcess = Start-Process -FilePath $pythonWindowless -ArgumentList @("`"$(Join-Path $projectRoot 'gui.py')`"") -WorkingDirectory $projectRoot -WindowStyle Hidden -Wait -PassThru

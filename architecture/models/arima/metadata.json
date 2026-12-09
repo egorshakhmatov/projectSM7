@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261209T185549Z-3aadce76",
-  "created_at_utc": "2026-12-09T18:55:49.223521+00:00",
+  "run_id": "20261209T193655Z-425a9a77",
+  "created_at_utc": "2026-12-09T19:36:55.449057+00:00",
   "input": {
     "window_size": 52,
     "feature_names": [
@@ -56,14 +56,14 @@
   "training": {
     "method": "conditional_least_squares"
   },
-  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
-  "provenance_sha256": "6088f59ed889d69b90536f9ac3a11356f8d52cc0e97b651982013dddd6ea316c",
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "provenance_sha256": "b543338a0cecf898225e6fe7db51f542dafc13f41e0f6a4b49c0269b07989444",
   "versions": {
     "torch": "2.9.1+cpu",
     "numpy": "2.3.5"
   },
   "code": {
-    "commit": "a2e840978d83459a2f8dd7536cd45452062bb4a9",
+    "commit": "e20d821dc25ac5e9921d6cc6bb17b40c62ed2f19",
     "working_tree_dirty": true
   },
   "train_examples": 49068,
@@ -126,11 +126,11 @@
   ],
   "validation_mse": 0.025309380612132,
   "source_sha256": {
-    "pipeline.py": "05eaa1df82b2eed5162e9f402df54b61e14613bb11fd3cad0f60c52d6e0fdeb5",
-    "model.py": "e38ad0e4995ac4e13d78da0ffecfb43ebe77dfe6a14cb1294b4c900f869d7177",
+    "pipeline.py": "b0f2e41b929d2003dff1a21675f0e43f7216d0af3af2442ba8a45e3c818ca027",
+    "model.py": "0c9041a339e5eef08f24864e4d5bd3e4c3f6641d51e9905dc33d8b7085e6cc56",
     "arima_training.py": "a0f3b03ff2a39950960cf13fdcf5a50870e96da31da6cdea00b346a5bbce23c1",
     "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e"
   },
   "source_hash_line_endings": "LF",
-  "weights_sha256": "962de84afa51eb50bea6f381fe1d6298d2cd0d5e9d979eb05f2f8a24e1b2a628"
+  "weights_sha256": "75722ecf32c670c29fd365decb787e2273707f4d541856fc22bdee0fe5cce347"
 }
