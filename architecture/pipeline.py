@@ -21,12 +21,12 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, TrafficTTM, create_model
+from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, FullTTM, create_model
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
 sys.path.insert(0, str(DATA))
-from prepare_data import DELAYS, COUNTS, csv_digest, load_data, load_split, valid_origins
+from prepare_data import PROJECT_TZ, DELAYS, COUNTS, csv_digest, load_data, load_split, valid_origins
 
 TRAIN_LOCK = threading.Lock()
 
@@ -46,8 +46,9 @@ def configuration(model_name='gru'):
         raise ValueError(f'Неизвестная модель: {model_name}')
     # Copy nested specifications so callers cannot change the registry.
     config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
-    if model_name == 'ttm':
-        config['training'].update(trainable='shared_hour_head', batch_size=512)
+    if model_name in ('ttm_full', 'ttm_mix'):
+        config['training'].update(trainable='all', batch_size=512, learning_rate=0.0005,
+                                  max_epochs=30, early_stopping_patience=5)
     return config
 
 
@@ -129,12 +130,14 @@ def code_version():
 
 def mean_loss(model, loader, criterion, optimizer=None):
     model.train(optimizer is not None)
+    device = next(model.parameters()).device
     total, count = 0.0, 0
     with torch.set_grad_enabled(optimizer is not None):
         for history, target in loader:
             if optimizer is not None:
                 optimizer.zero_grad(set_to_none=True)
-            predictions = model.readout(history) if isinstance(model, TrafficTTM) else model(history)
+            predictions = model(history.to(device))
+            target = target.to(device)
             loss = criterion(predictions, target)
             if not torch.isfinite(loss):
                 raise ValueError('Потеря обучения стала неконечной.')
@@ -173,6 +176,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     np.random.seed(settings['seed'])
     torch.manual_seed(settings['seed'])
     torch.set_num_threads(2)
+    os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     torch.use_deterministic_algorithms(True)
     report = progress or (lambda message: None)
     dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
@@ -181,20 +185,13 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     x_train, y_train = load_split('train')
     x_val, y_val = load_split('validation')
     started = time.monotonic()
-    model = create_model(model_name).cpu()
+    model = create_model(model_name)
+    device = 'cuda' if isinstance(model, FullTTM) and torch.cuda.is_available() else 'cpu'
+    model.to(device)
+    report(f'Устройство {device}. Обучаемых параметров: {sum(p.numel() for p in model.parameters() if p.requires_grad)}.')
 
     def make_dataset(x, y):
         inputs = torch.from_numpy(np.asarray(x, dtype=np.float32))
-        if isinstance(model, TrafficTTM):
-            # Frozen features are independent of labels and constant across epochs.
-            report(f'TTM: обработка {len(inputs)} окон на CPU…')
-            blocks = []
-            with torch.no_grad():
-                for batch in inputs.split(256):
-                    if cancel is not None and cancel.is_set():
-                        raise ValueError('Обучение отменено.')
-                    blocks.append(model.features(batch))
-            inputs = torch.cat(blocks)
         return TensorDataset(inputs, torch.from_numpy(np.asarray(y, dtype=np.float32)))
 
     train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
@@ -219,13 +216,14 @@ def _train(progress, cancel, output_directory, model_name='gru'):
         'versions': versions, 'code': code_version(), 'train_examples': len(x_train),
         'validation_examples': len(x_val), 'test_used_for_selection': False,
         'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-                          for name in ('pipeline.py', 'model.py', 'config.json')},
+                          for name in ('pipeline.py', 'model.py', 'config.json', 'ttm/full.py')},
         'source_hash_line_endings': 'LF',
-        'cpu_threads': 2,
+        'cpu_threads': 2, 'training_device': device,
     }
     for epoch in range(1, settings['max_epochs'] + 1):
         if cancel is not None and cancel.is_set():
             raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
+        epoch_start = time.monotonic()
         train_loss = mean_loss(model, train_loader, criterion, optimizer)
         validation_loss = mean_loss(model, val_loader, criterion)
         history.append(dict(epoch=epoch, train_mse=train_loss, validation_mse=validation_loss))
@@ -234,7 +232,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
             save_model(model, {**training_metadata, 'best_epoch': epoch, 'validation_mse': validation_loss}, staged_models)
         else:
             stale += 1
-        report(f'Эпоха {epoch}/{settings["max_epochs"]}: MSE train={train_loss:.6f}; validation={validation_loss:.6f}; лучшая={best_epoch}')
+        report(f'Эпоха {epoch}/{settings["max_epochs"]}: MSE train={train_loss:.6f}; validation={validation_loss:.6f}; лучшая={best_epoch}, {time.monotonic()-epoch_start:.1f} с')
         atomic_json(run_dir / 'training_history.json', history)
         if stale >= settings['early_stopping_patience']:
             break
@@ -432,7 +430,7 @@ def read_history(csv_path, at=None):
             if cutoff is None or stamp <= cutoff:
                 selected.append((stamp, row))
         if len(selected) < 52:
-            raise ValueError('Для прогноза нужны минимум 52 наблюдений до выбранного времени.')
+            raise ValueError('Для прогноза нужны минимум 52 наблюдения до выбранного времени.')
         selected = selected[-52:]
         if cutoff is not None and selected[-1][0] != cutoff:
             raise ValueError('В истории нет строки с выбранным временем t.')
@@ -452,8 +450,8 @@ def predict(csv_path=None, at=None, model_directory=None, output_path=None, mode
     model, metadata = load_model(model_directory, model_name)
     history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
     values = forecast_array(model, history[None, :, :])[0].tolist()
-    result = {'forecast_origin': origin.isoformat(),
-              'target_time': (origin.astimezone(timezone.utc) + timedelta(minutes=60)).isoformat(),
+    result = {'forecast_origin': origin.astimezone(PROJECT_TZ).isoformat(),
+              'target_time': (origin.astimezone(PROJECT_TZ) + timedelta(minutes=60)).isoformat(),
               'predicted_delays_minutes': values, 'selected_light': 'ABC'[int(np.argmin(values))],
               'model_run_id': metadata['run_id'], 'model_name': model_name}
     if output_path:

@@ -18,6 +18,7 @@ DELAYS = ('delay_A', 'delay_B', 'delay_C')
 COUNTS = {'train': 49123, 'validation': 10526, 'test': 10527}
 WINDOW, HORIZON = 52, 4
 WINDOW_COUNTS = {name: count - WINDOW - HORIZON + 1 for name, count in COUNTS.items()}
+PROJECT_TZ = timezone(timedelta(hours=-6))
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
 STEP = timedelta(minutes=15)
 
@@ -36,8 +37,8 @@ def check_rows(rows: list[dict]) -> None:
         raise ValueError(f'Unexpected row count: {len(rows)}')
     for i, row in enumerate(rows):
         stamp = datetime.fromisoformat(row['timestamp'])
-        if stamp.utcoffset() not in (timedelta(hours=-5), timedelta(hours=-6)):
-            raise ValueError(f'Incorrect Chicago UTC offset at row {i+2}')
+        if stamp.utcoffset() != PROJECT_TZ.utcoffset(None):
+            raise ValueError(f'Expected fixed UTC-06:00 offset at row {i+2}')
         if stamp.astimezone(timezone.utc) != START + STEP * i:
             raise ValueError(f'Missing or duplicate 15-minute interval at row {i+2}')
         if row['is_holiday'] not in ('0', '1') or row['is_weekend'] != str(int(stamp.weekday() >= 5)):

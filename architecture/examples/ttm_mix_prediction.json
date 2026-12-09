@@ -1,0 +1,12 @@
+{
+  "forecast_origin": "2025-09-13T15:00:00-06:00",
+  "target_time": "2025-09-13T16:00:00-06:00",
+  "predicted_delays_minutes": [
+    0.29453274607658386,
+    0.158729687333107,
+    0.4588382840156555
+  ],
+  "selected_light": "B",
+  "model_run_id": "20261209T193809Z-36d3aee5",
+  "model_name": "ttm_mix"
+}

@@ -30,6 +30,17 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(list(rows[0]), ["timestamp", "is_holiday", "is_weekend", "delay_A", "delay_B", "delay_C", "split"])
         self.assertEqual(sum(1 for _ in valid_origins(rows)), 70011)
 
+    def test_fixed_timezone_including_both_clock_transitions(self):
+        rows = load_data()
+        self.assertTrue(all(r['timestamp'].endswith('-06:00') for r in rows))
+        self.assertEqual(rows[0]['timestamp'], '2023-12-31T18:00:00-06:00')
+        self.assertEqual(rows[-1]['timestamp'], '2025-12-31T17:45:00-06:00')
+        calendar = {}
+        for row in rows:
+            day = row['timestamp'][:10]
+            flags = row['is_holiday'], row['is_weekend']
+            self.assertEqual(calendar.setdefault(day, flags), flags)
+
     def test_all_splits(self):
         for split, count in (("train", 49068), ("validation", 10471), ("test", 10472)):
             X, y = load_split(split)

@@ -1,12 +1,12 @@
 {
   "forecast_origin": "2025-12-31T17:45:00-06:00",
-  "target_time": "2026-01-01T00:45:00+00:00",
+  "target_time": "2025-12-31T18:45:00-06:00",
   "predicted_delays_minutes": [
     0.7559963230721868,
     1.1582431162140003,
     0.4251773948668037
   ],
   "selected_light": "C",
-  "model_run_id": "20261209T185549Z-3aadce76",
+  "model_run_id": "20261209T193655Z-425a9a77",
   "model_name": "arima"
 }

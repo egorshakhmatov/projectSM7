@@ -1,0 +1,12 @@
+{
+  "forecast_origin": "2025-12-31T17:45:00-06:00",
+  "target_time": "2025-12-31T18:45:00-06:00",
+  "predicted_delays_minutes": [
+    0.7657383680343628,
+    1.0346165895462036,
+    0.4173824191093445
+  ],
+  "selected_light": "C",
+  "model_run_id": "20261209T193809Z-36d3aee5",
+  "model_name": "ttm_mix"
+}

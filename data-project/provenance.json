@@ -2,10 +2,10 @@
   "schema_version": 2,
   "dataset_kind": "unified_calibrated_scenario",
   "rows": 70176,
-  "scenario_version": 3,
-  "builder_sha256_lf": "900e984023d1ba300da9295f460806fb4f0be8da58ee64bfcfdc7141179aa43c",
-  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
-  "calendar_sha256": "6379bf86075b229259959ddbc124ac815553a32c92411e58c0b7684a2c8679e8",
+  "scenario_version": 4,
+  "builder_sha256_lf": "60358190b727c4f849e3f35a392a2453dce4b631360205a00db9637fbca9618a",
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "calendar_sha256": "c55b9f52d9586250a79c131009dc6e717140fb259a45544592ee935036aa5d71",
   "pems_profile_sha256": "a1e9952d4219346a9d15b05a3c874b410454cc67443f4e792bbb71e4bcaede91",
   "pems_weight": 0.3,
   "window_counts": {
@@ -16,5 +16,5 @@
   "seed": 20261205,
   "calibration_sha256": "9369d4caae572ccd1211482115d9ecaf14c620cebaac0b71b907c6e46ff938e8",
   "methodology": "scenarios/README.md",
-  "calendar": "Existing America/Chicago timestamps and US holiday/weekend flags unchanged"
+  "calendar": "Fixed UTC-06:00, US holiday and weekend flags by displayed date"
 }

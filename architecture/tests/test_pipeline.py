@@ -101,7 +101,7 @@ class PipelineChecks(unittest.TestCase):
             self.history(history)
             original = history.read_bytes()
             result = p.predict(history,model_directory=directory,output_path=directory/'forecast.json')
-            self.assertEqual(result['target_time'],'2025-01-01T13:45:00+00:00')
+            self.assertEqual(result['target_time'],'2025-01-01T07:45:00-06:00')
             self.assertEqual(len(result['predicted_delays_minutes']),3)
             self.assertIn(result['selected_light'],'ABC')
             self.assertEqual(history.read_bytes(),original)

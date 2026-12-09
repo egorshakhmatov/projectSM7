@@ -1,15 +1,22 @@
 {
   "checked_on": "2026-12-09",
-  "scenario_version": 3,
-  "comparison_id": "20261209T185613Z-188f17ec",
-  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
+  "scenario_version": 4,
+  "comparison_id": "20261209T193945Z-51de881f",
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
   "models": {
-    "gru": "20261209T185300Z-e90740e5",
-    "ttm": "20261209T185535Z-ad2e16e5",
-    "arima": "20261209T185549Z-3aadce76"
+    "gru": "20261209T193440Z-0d98a164",
+    "arima": "20261209T193655Z-425a9a77",
+    "ttm_full": "20261209T193712Z-b704b600",
+    "ttm_mix": "20261209T193809Z-36d3aee5"
   },
   "examples": 10472,
   "recalculated_from_prediction_files": true,
-  "ttm_head_updated": true,
-  "gui_table_and_matrix_window": true
+  "all_ttm_weight_tensors_updated": true,
+  "mean_change_A_seconds_reversed_BC_first_128_validation": {
+    "ttm_full": 0.0,
+    "ttm_mix": 3.0936292558908463
+  },
+  "gui_table_and_matrix_window": true,
+  "all_four_control_forecasts_utc_minus_six": true,
+  "tests_passed": 81
 }

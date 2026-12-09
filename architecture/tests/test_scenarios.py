@@ -10,7 +10,7 @@ import numpy as np
 
 SCENARIOS=Path(__file__).resolve().parents[2]/'data-project'/'scenarios'
 sys.path.insert(0,str(SCENARIOS))
-from build_dataset import (advance_queue, calendar_digest, context_for_days, draw_accident,
+from build_dataset import (rezone, advance_queue, calendar_digest, context_for_days, draw_accident,
                            fit_profile, generate, seasonal_context)
 
 
@@ -40,6 +40,15 @@ class ScenarioChecks(unittest.TestCase):
         self.assertTrue(np.isfinite(values).all() and (values>=0).all())
         altered=[{**r,**{f'delay_{d}':'999' for d in 'ABC'}} for r in rows]
         self.assertEqual(first,generate(altered,cal)[0])
+
+    def test_midnight_conversion_preserves_instants_and_reassigns_flags(self):
+        rows = [dict(timestamp='2024-07-06T00:15:00-05:00', is_holiday='0', is_weekend='1'),
+                dict(timestamp='2024-07-06T01:00:00-05:00', is_holiday='0', is_weekend='1')]
+        fixed = timezone(timedelta(hours=-6))
+        result = rezone(rows, fixed)
+        self.assertEqual(result[0]['timestamp'], '2024-07-05T23:15:00-06:00')
+        self.assertEqual([r['is_weekend'] for r in result], ['0', '1'])
+        self.assertEqual(rezone(result, fixed), result)
 
     def test_pems_groups_and_peak_contrasts(self):
         data = json.loads((SCENARIOS/'pems/weekly.json').read_text())

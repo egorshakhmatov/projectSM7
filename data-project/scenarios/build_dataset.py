@@ -7,7 +7,8 @@ import csv
 import hashlib
 import json
 from collections import Counter
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import numpy as np
@@ -17,7 +18,7 @@ HERE = Path(__file__).resolve().parent
 DELAYS = ['delay_A', 'delay_B', 'delay_C']
 FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
 SEED = 20261205
-SCENARIO_VERSION = 3
+SCENARIO_VERSION = 4
 BALANCED_DAY_PROBABILITY = .02
 MONTH_DEMAND = [1.05, 1.03, 1.0, 1.0, .97, .88, .82, .86, 1.02, 1.04, 1.08, 1.18]
 SEASONS = ('winter', 'spring', 'summer', 'autumn')
@@ -272,10 +273,26 @@ def generate(rows, calibration, seed=SEED):
     return result,report
 
 
+def rezone(rows, zone):
+    """Preserve instants and values, assign calendar flags by destination date."""
+    holidays = {datetime.fromisoformat(r['timestamp']).date() for r in rows if r['is_holiday'] == '1'}
+    result = []
+    for row in rows:
+        t = datetime.fromisoformat(row['timestamp']).astimezone(zone)
+        result.append({**row, 'timestamp': t.isoformat(), 'is_weekend': str(int(t.weekday() >= 5)),
+                       'is_holiday': str(int(t.date() in holidays))})
+    return result
+
+
 def build(calibration, output=ROOT):
     rows=read(ROOT/'traffic_delays.csv')
-    before=calendar_digest(rows)
-    result,report=generate(rows,calibration)
+    # Reconstruct the original civil-time scenario, then convert instants exactly once.
+    fixed = timezone(timedelta(hours=-6))
+    before = calendar_digest(rezone(rows, fixed))
+    result,report=generate(rezone(rows, ZoneInfo('America/Chicago')),calibration)
+    result = rezone(result, fixed)
+    for event in report['weather_episodes'] + report['accidents']:
+        event['start'] = datetime.fromisoformat(event['start']).astimezone(fixed).isoformat()
     assert before==calendar_digest(result)
     path=Path(output);path.mkdir(parents=True,exist_ok=True)
     with (path/'traffic_delays.csv').open('w',encoding='utf-8',newline='') as stream:
@@ -287,7 +304,7 @@ def build(calibration, output=ROOT):
                   pems_profile_sha256=digest(HERE/"pems/weekly.json"),pems_weight=.30,
                   window_counts={s:n-55 for s,n in counts.items()},seed=SEED,
                   calibration_sha256=digest(HERE/'calibration.json'),
-                  methodology='scenarios/README.md',calendar='Existing America/Chicago timestamps and US holiday/weekend flags unchanged')
+                  methodology='scenarios/README.md',calendar='Fixed UTC-06:00, US holiday and weekend flags by displayed date')
     (path/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')
     (HERE/'scenario_report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(json.dumps(dict(rows=len(result),window_counts=metadata['window_counts'],

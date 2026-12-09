@@ -1,26 +1,29 @@
 """Models for three nonnegative delay forecasts, independent of CSV loading."""
-import hashlib
 import io
-from pathlib import Path
+from ttm.full import FullTTM
 import torch
 from torch import nn
 
-MODEL_NAMES = ('gru', 'ttm', 'arima')
+MODEL_NAMES = ('gru', 'arima', 'ttm_full', 'ttm_mix')
 MODEL_LABELS = {name: name.upper() for name in MODEL_NAMES}
+MODEL_LABELS.update(ttm_full='TTM Full', ttm_mix='TTM Full + Channel-Mixing')
 MODEL_LABELS['baseline'] = 'Последние значения'
 MODEL_SPECS = {
     'gru': dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                 bidirectional=False, bias=True, dropout=0, batch_first=True,
                 output_size=3, output_activation='softplus'),
-    'ttm': dict(type='TinyTimeMixer', revision='52-16-ft-r2.1', frequency_token=5,
-                horizon_steps=4, output_size=3, output_activation='clip_nonnegative',
-                features_sha256='5b48c32df50cbcf13c7a3925c120f49154a33ed0ba73bab6246fa7ac218de823',
-                head_sha256='7d2dfc5ee5d2902b8fc17bc41ed9f29119189615747d121def4c6dc57cbee52e'),
     'arima': dict(type='ARIMA', candidate_orders=[[p, d, 0] for d in (0, 1) for p in (1, 2, 4)],
                   directions='independent', estimation='conditional_least_squares',
                   selection='minimum_validation_mse', horizon_steps=4,
                   output_activation='clip_nonnegative'),
 }
+
+
+for name in ('ttm_full', 'ttm_mix'):
+    MODEL_SPECS[name] = dict(type='TinyTimeMixer', revision='52-16-ft-r2.1', frequency_token=5,
+                             horizon_steps=4, output_size=3, output_activation='clip_nonnegative',
+                             dropout=0.1, channel_mixing=name == 'ttm_mix', trainable='all',
+                             initial_sha256='c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa')
 
 
 def check_history(history):
@@ -38,29 +41,6 @@ class TrafficGRU(nn.Module):
         check_history(history)
         _, hidden = self.gru(history)
         return nn.functional.softplus(self.output(hidden[0]))
-
-
-class TrafficTTM(nn.Module):
-    """Fixed IBM encoder/decoder and a shared, trainable fourth-step readout."""
-    def __init__(self):
-        super().__init__()
-        def checked(name, key):
-            content = (Path(__file__).parent / 'ttm' / name).read_bytes()
-            if hashlib.sha256(content).hexdigest() != MODEL_SPECS['ttm'][key]:
-                raise ValueError(f'Повреждён компонент IBM TTM: {name}')
-            return io.BytesIO(content)
-        self.features = torch.jit.load(checked('features.pt', 'features_sha256'), map_location='cpu')
-        self.head = nn.Linear(224, 1)
-        self.head.load_state_dict(torch.load(checked('initial_head.pt', 'head_sha256'),
-                                             map_location='cpu', weights_only=True))
-
-    def readout(self, features):
-        standardized = self.head(features[..., :-2]).squeeze(-1)
-        return (standardized * features[..., -1] + features[..., -2]).clamp_min(0)
-
-    def forward(self, history):
-        check_history(history)
-        return self.readout(self.features(history))
 
 
 class TrafficARIMA(nn.Module):
@@ -87,7 +67,9 @@ class TrafficARIMA(nn.Module):
 
 
 def create_model(name='gru'):
-    factories = dict(gru=TrafficGRU, ttm=TrafficTTM, arima=TrafficARIMA)
+    if name in ('ttm_full', 'ttm_mix'):
+        return FullTTM(MODEL_SPECS[name])
+    factories = dict(gru=TrafficGRU, arima=TrafficARIMA)
     if name not in factories:
         raise ValueError(f'Неизвестная модель: {name}')
     return factories[name]()
