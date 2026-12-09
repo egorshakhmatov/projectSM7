@@ -4,12 +4,14 @@ import json
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 
 SCENARIOS=Path(__file__).resolve().parents[2]/'data-project'/'scenarios'
 sys.path.insert(0,str(SCENARIOS))
-from build_dataset import advance_queue, calendar_digest, context_for_days, fit_profile, generate
+from build_dataset import (advance_queue, calendar_digest, context_for_days, draw_accident,
+                           fit_profile, generate, seasonal_context)
 
 
 class ScenarioChecks(unittest.TestCase):
@@ -39,6 +41,30 @@ class ScenarioChecks(unittest.TestCase):
         altered=[{**r,**{f'delay_{d}':'999' for d in 'ABC'}} for r in rows]
         self.assertEqual(first,generate(altered,cal)[0])
 
+    def test_pems_groups_and_peak_contrasts(self):
+        data = json.loads((SCENARIOS/'pems/weekly.json').read_text())
+        sensors = sum(data['sensors'].values(), [])
+        self.assertEqual(len(sensors), 325)
+        self.assertEqual(len(set(sensors)), 325)
+        profiles = np.asarray(data['excess_by_weekday_slot_direction'])
+        self.assertEqual(profiles.shape, (7,96,3))
+        self.assertTrue(((0 <= profiles) & (profiles <= 2)).all())
+        contrast = profiles[:5,24:40].mean((0,1)) - profiles[:5,60:76].mean((0,1))
+        self.assertGreater(contrast[0], contrast[2])
+        self.assertGreater(contrast[2], contrast[1])
+
+    def test_pems_changes_delays_without_redrawing_incidents(self):
+        rows = self.fixture()
+        cal = json.loads((SCENARIOS/'calibration.json').read_text())
+        actual, report = generate(rows, cal)
+        flat = json.dumps({'excess_by_weekday_slot_direction': np.zeros((7,96,3)).tolist()})
+        with patch.object(Path, 'read_text', return_value=flat):
+            reference, other = generate(rows, cal)
+        self.assertNotEqual(actual, reference)
+        self.assertEqual(calendar_digest(actual), calendar_digest(reference))
+        self.assertEqual(report['accidents'], other['accidents'])
+        self.assertEqual(report['weather_episodes'], other['weather_episodes'])
+
     def test_departure_before_thursday_holiday_and_return_at_end_of_long_weekend(self):
         days=[date(2024,7,1)+timedelta(days=i) for i in range(14)]
         c=context_for_days(days,{date(2024,7,4)},np.random.default_rng(1))
@@ -57,6 +83,57 @@ class ScenarioChecks(unittest.TestCase):
         for _ in range(80):
             after=advance_queue(after,np.zeros(3,dtype=bool),rate,recovery,base,.8)
         self.assertTrue(np.array_equal(after,np.zeros(3)))
+
+    def test_uniform_days_are_rare_and_other_days_have_real_contrast(self):
+        days=[date(2024,1,1)+timedelta(days=i) for i in range(1000)]
+        contexts=context_for_days(days,set(),np.random.default_rng(42))
+        balanced=sum(c['balanced'] for c in contexts.values())
+        self.assertGreater(balanced,0)
+        self.assertLess(balanced/len(days),.04)
+        for c in contexts.values():
+            weights=c['weights']
+            self.assertAlmostEqual(float(weights.sum()),3)
+            if not c['balanced']:
+                self.assertGreaterEqual(float(weights.max()/weights.min()),1.8)
+        dominant=np.bincount([int(c['weights'].argmax()) for c in contexts.values() if not c['balanced']],minlength=3)
+        self.assertTrue((dominant>200).all())
+
+    def test_four_seasons_have_distinct_effects_and_smooth_transitions(self):
+        seasons=[seasonal_context(datetime(2024,m,16,12)) for m in (1,4,7,10)]
+        for index,s in enumerate(seasons):
+            self.assertAlmostEqual(float(s['weights'].sum()),1)
+            self.assertGreater(s['weights'][index],.99)
+        winter,spring,summer,autumn=seasons
+        self.assertGreater(spring['spring_capacity_loss'],winter['spring_capacity_loss'])
+        self.assertGreater(autumn['commute_gain'],summer['commute_gain'])
+        self.assertGreater(autumn['twilight_penalty'],summer['twilight_penalty'])
+        self.assertGreater(summer['summer_leisure'],spring['summer_leisure'])
+        self.assertGreater(winter['rush_width'],summer['rush_width'])
+        for month in range(1,13):
+            boundary=datetime(2024,month,1)
+            before=seasonal_context(boundary-timedelta(minutes=15));after=seasonal_context(boundary)
+            for name in ('demand','commute_gain','spring_capacity_loss','twilight_penalty'):
+                self.assertLess(abs(after[name]-before[name]),.002)
+
+    def test_accidents_are_stochastic_reproducible_and_not_scheduled(self):
+        load=np.array([1.6,.5,.9])
+        def events(seed):
+            rng=np.random.default_rng(seed)
+            return [(i,e) for i in range(10000) if (e:=draw_accident(rng,.01,load)) is not None]
+        first=events(123)
+        self.assertEqual(first,events(123))
+        self.assertNotEqual(first,events(456))
+        self.assertTrue(40<len(first)<160)
+        self.assertGreater(len(set(np.diff([i for i,_ in first]))),10)
+        self.assertTrue(all(2<=e['duration']<=20 and 2<=e['recovery']<=8 for _,e in first))
+        self.assertIsNone(draw_accident(np.random.default_rng(1),0,load))
+
+    def test_load_changes_do_not_redraw_weather(self):
+        rows=self.fixture();cal=json.loads((SCENARIOS/'calibration.json').read_text())
+        _,original=generate(rows,cal)
+        with patch('build_dataset.BALANCED_DAY_PROBABILITY',.8):
+            _,altered=generate(rows,cal)
+        self.assertEqual(original['weather_episodes'],altered['weather_episodes'])
 
 
 if __name__=='__main__':

@@ -1,0 +1,136 @@
+{
+  "artifact_version": 1,
+  "run_id": "20261209T185549Z-3aadce76",
+  "created_at_utc": "2026-12-09T18:55:49.223521+00:00",
+  "input": {
+    "window_size": 52,
+    "feature_names": [
+      "delay_A",
+      "delay_B",
+      "delay_C"
+    ],
+    "units": "minutes",
+    "step_minutes": 15,
+    "horizon_minutes": 60
+  },
+  "model": {
+    "type": "ARIMA",
+    "candidate_orders": [
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        2,
+        0,
+        0
+      ],
+      [
+        4,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        0
+      ],
+      [
+        2,
+        1,
+        0
+      ],
+      [
+        4,
+        1,
+        0
+      ]
+    ],
+    "directions": "independent",
+    "estimation": "conditional_least_squares",
+    "selection": "minimum_validation_mse",
+    "horizon_steps": 4,
+    "output_activation": "clip_nonnegative"
+  },
+  "training": {
+    "method": "conditional_least_squares"
+  },
+  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
+  "provenance_sha256": "6088f59ed889d69b90536f9ac3a11356f8d52cc0e97b651982013dddd6ea316c",
+  "versions": {
+    "torch": "2.9.1+cpu",
+    "numpy": "2.3.5"
+  },
+  "code": {
+    "commit": "a2e840978d83459a2f8dd7536cd45452062bb4a9",
+    "working_tree_dirty": true
+  },
+  "train_examples": 49068,
+  "validation_examples": 10471,
+  "test_used_for_selection": false,
+  "selected_order": [
+    1,
+    0,
+    0
+  ],
+  "validation_candidates": [
+    {
+      "order": [
+        1,
+        0,
+        0
+      ],
+      "validation_mse": 0.025309380612132
+    },
+    {
+      "order": [
+        2,
+        0,
+        0
+      ],
+      "validation_mse": 0.025360228544066797
+    },
+    {
+      "order": [
+        4,
+        0,
+        0
+      ],
+      "validation_mse": 0.025443165093237685
+    },
+    {
+      "order": [
+        1,
+        1,
+        0
+      ],
+      "validation_mse": 0.02844294421514844
+    },
+    {
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "validation_mse": 0.028541936417801107
+    },
+    {
+      "order": [
+        4,
+        1,
+        0
+      ],
+      "validation_mse": 0.02861341630304954
+    }
+  ],
+  "validation_mse": 0.025309380612132,
+  "source_sha256": {
+    "pipeline.py": "05eaa1df82b2eed5162e9f402df54b61e14613bb11fd3cad0f60c52d6e0fdeb5",
+    "model.py": "e38ad0e4995ac4e13d78da0ffecfb43ebe77dfe6a14cb1294b4c900f869d7177",
+    "arima_training.py": "a0f3b03ff2a39950960cf13fdcf5a50870e96da31da6cdea00b346a5bbce23c1",
+    "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e"
+  },
+  "source_hash_line_endings": "LF",
+  "weights_sha256": "962de84afa51eb50bea6f381fe1d6298d2cd0d5e9d979eb05f2f8a24e1b2a628"
+}

@@ -21,7 +21,7 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, create_model
+from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, TrafficTTM, create_model
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
@@ -37,15 +37,17 @@ def configuration(model_name='gru'):
                           bidirectional=False, bias=True, dropout=0, batch_first=True,
                           output_size=3, output_activation='softplus')
     if config['model'] != expected_model or config['input'] != dict(
-        window_size=8, feature_names=list(DELAYS), units='minutes', step_minutes=15, horizon_minutes=60
+        window_size=52, feature_names=list(DELAYS), units='minutes', step_minutes=15, horizon_minutes=60
     ):
-        raise ValueError('Конфигурация несовместима с реализованной GRU 8 × 3 → 3.')
+        raise ValueError('Конфигурация несовместима с реализованной GRU 52 × 3 → 3.')
     if config['training']['loss'] != 'MSELoss' or config['training']['optimizer'] != 'Adam':
         raise ValueError('Поддерживаются MSELoss и Adam.')
     if model_name not in MODEL_NAMES:
         raise ValueError(f'Неизвестная модель: {model_name}')
     # Copy nested specifications so callers cannot change the registry.
     config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
+    if model_name == 'ttm':
+        config['training'].update(trainable='shared_hour_head', batch_size=512)
     return config
 
 
@@ -132,7 +134,7 @@ def mean_loss(model, loader, criterion, optimizer=None):
         for history, target in loader:
             if optimizer is not None:
                 optimizer.zero_grad(set_to_none=True)
-            predictions = model(history)
+            predictions = model.readout(history) if isinstance(model, TrafficTTM) else model(history)
             loss = criterion(predictions, target)
             if not torch.isfinite(loss):
                 raise ValueError('Потеря обучения стала неконечной.')
@@ -178,11 +180,26 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
     x_train, y_train = load_split('train')
     x_val, y_val = load_split('validation')
-    make_dataset = lambda x, y: TensorDataset(torch.tensor(np.asarray(x), dtype=torch.float32), torch.tensor(np.asarray(y), dtype=torch.float32))
+    started = time.monotonic()
+    model = create_model(model_name).cpu()
+
+    def make_dataset(x, y):
+        inputs = torch.from_numpy(np.asarray(x, dtype=np.float32))
+        if isinstance(model, TrafficTTM):
+            # Frozen features are independent of labels and constant across epochs.
+            report(f'TTM: обработка {len(inputs)} окон на CPU…')
+            blocks = []
+            with torch.no_grad():
+                for batch in inputs.split(256):
+                    if cancel is not None and cancel.is_set():
+                        raise ValueError('Обучение отменено.')
+                    blocks.append(model.features(batch))
+            inputs = torch.cat(blocks)
+        return TensorDataset(inputs, torch.from_numpy(np.asarray(y, dtype=np.float32)))
+
     train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
                               drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
     val_loader = DataLoader(make_dataset(x_val, y_val), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
-    model = create_model(model_name).cpu()
     optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'])
     criterion = nn.MSELoss()
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
@@ -193,7 +210,6 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     model_dir = Path(output_directory) if output_directory else default_model_directory(model_name)
     best_loss, best_epoch, stale = float('inf'), 0, 0
     history = []
-    started = time.monotonic()
     versions = {name: importlib.metadata.version(name) for name in ('torch', 'numpy', 'pandas', 'matplotlib')}
     training_metadata = {
         'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
@@ -415,14 +431,14 @@ def read_history(csv_path, at=None):
             previous = stamp
             if cutoff is None or stamp <= cutoff:
                 selected.append((stamp, row))
-        if len(selected) < 8:
-            raise ValueError('Для прогноза нужны минимум восемь наблюдений до выбранного времени.')
-        selected = selected[-8:]
+        if len(selected) < 52:
+            raise ValueError('Для прогноза нужны минимум 52 наблюдений до выбранного времени.')
+        selected = selected[-52:]
         if cutoff is not None and selected[-1][0] != cutoff:
             raise ValueError('В истории нет строки с выбранным временем t.')
         times = [entry[0] for entry in selected]
         if any(right-left != timedelta(minutes=15) for left, right in zip(times, times[1:])):
-            raise ValueError('В последних восьми наблюдениях нужен шаг ровно 15 минут.')
+            raise ValueError('В последних 52 наблюдениях нужен шаг ровно 15 минут.')
         history = [[float(row[name]) for name in DELAYS] for _, row in selected]
         values = np.asarray(history, dtype=np.float64)
         if not np.isfinite(values).all() or (values < 0).any():
@@ -452,7 +468,7 @@ def make_control_example(model_directory=None):
     stream = io.StringIO(newline='')
     writer = csv.DictWriter(stream, fieldnames=['timestamp', *DELAYS])
     writer.writeheader()
-    for row in rows[origin-7:origin+1]:
+    for row in rows[origin-51:origin+1]:
         writer.writerow({name: row[name] for name in writer.fieldnames})
     destination = ROOT / 'examples'
     atomic_bytes(destination / 'history.csv', stream.getvalue().encode('utf-8'))

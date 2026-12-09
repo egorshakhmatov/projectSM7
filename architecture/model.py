@@ -1,20 +1,21 @@
-"""GRU for three nonnegative delay forecasts, independent of CSV loading."""
+"""Models for three nonnegative delay forecasts, independent of CSV loading."""
+import hashlib
 import io
+from pathlib import Path
 import torch
 from torch import nn
 
-MODEL_NAMES = ('gru', 'tcn', 'mlp', 'arima')
+MODEL_NAMES = ('gru', 'ttm', 'arima')
 MODEL_LABELS = {name: name.upper() for name in MODEL_NAMES}
 MODEL_LABELS['baseline'] = 'Последние значения'
 MODEL_SPECS = {
     'gru': dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                 bidirectional=False, bias=True, dropout=0, batch_first=True,
                 output_size=3, output_activation='softplus'),
-    'tcn': dict(type='TCN', channels=[16, 16], kernel_size=3, dilations=[1, 2],
-                convolutions_per_block=2, residual=True, receptive_field=13,
-                output_size=3, output_activation='softplus'),
-    'mlp': dict(type='MLP', layers=[24, 64, 32, 3], hidden_activation='relu',
-                output_activation='softplus', flatten_order='time_then_direction'),
+    'ttm': dict(type='TinyTimeMixer', revision='52-16-ft-r2.1', frequency_token=5,
+                horizon_steps=4, output_size=3, output_activation='clip_nonnegative',
+                features_sha256='5b48c32df50cbcf13c7a3925c120f49154a33ed0ba73bab6246fa7ac218de823',
+                head_sha256='7d2dfc5ee5d2902b8fc17bc41ed9f29119189615747d121def4c6dc57cbee52e'),
     'arima': dict(type='ARIMA', candidate_orders=[[p, d, 0] for d in (0, 1) for p in (1, 2, 4)],
                   directions='independent', estimation='conditional_least_squares',
                   selection='minimum_validation_mse', horizon_steps=4,
@@ -23,8 +24,8 @@ MODEL_SPECS = {
 
 
 def check_history(history):
-    if history.ndim != 3 or history.shape[1:] != (8, 3):
-        raise ValueError('Ожидается вход [размер пакета, 8, 3].')
+    if history.ndim != 3 or history.shape[1:] != (52, 3):
+        raise ValueError('Ожидается вход [размер пакета, 52, 3].')
 
 
 class TrafficGRU(nn.Module):
@@ -39,41 +40,27 @@ class TrafficGRU(nn.Module):
         return nn.functional.softplus(self.output(hidden[0]))
 
 
-class CausalBlock(nn.Module):
-    def __init__(self, inputs, channels, dilation):
-        super().__init__()
-        self.left_padding = 2 * dilation
-        self.first = nn.Conv1d(inputs, channels, 3, dilation=dilation)
-        self.second = nn.Conv1d(channels, channels, 3, dilation=dilation)
-        self.residual = nn.Conv1d(inputs, channels, 1) if inputs != channels else nn.Identity()
-
-    def forward(self, values):
-        hidden = torch.relu(self.first(nn.functional.pad(values, (self.left_padding, 0))))
-        hidden = self.second(nn.functional.pad(hidden, (self.left_padding, 0)))
-        return torch.relu(hidden + self.residual(values))
-
-
-class TrafficTCN(nn.Module):
+class TrafficTTM(nn.Module):
+    """Fixed IBM encoder/decoder and a shared, trainable fourth-step readout."""
     def __init__(self):
         super().__init__()
-        self.blocks = nn.Sequential(CausalBlock(3, 16, 1), CausalBlock(16, 16, 2))
-        self.output = nn.Linear(16, 3)
+        def checked(name, key):
+            content = (Path(__file__).parent / 'ttm' / name).read_bytes()
+            if hashlib.sha256(content).hexdigest() != MODEL_SPECS['ttm'][key]:
+                raise ValueError(f'Повреждён компонент IBM TTM: {name}')
+            return io.BytesIO(content)
+        self.features = torch.jit.load(checked('features.pt', 'features_sha256'), map_location='cpu')
+        self.head = nn.Linear(224, 1)
+        self.head.load_state_dict(torch.load(checked('initial_head.pt', 'head_sha256'),
+                                             map_location='cpu', weights_only=True))
+
+    def readout(self, features):
+        standardized = self.head(features[..., :-2]).squeeze(-1)
+        return (standardized * features[..., -1] + features[..., -2]).clamp_min(0)
 
     def forward(self, history):
         check_history(history)
-        features = self.blocks(history.transpose(1, 2))[:, :, -1]
-        return nn.functional.softplus(self.output(features))
-
-
-class TrafficMLP(nn.Module):
-    def __init__(self):
-        super().__init__()
-        self.layers = nn.Sequential(nn.Flatten(start_dim=1), nn.Linear(24, 64), nn.ReLU(),
-                                    nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 3), nn.Softplus())
-
-    def forward(self, history):
-        check_history(history)
-        return self.layers(history)
+        return self.readout(self.features(history))
 
 
 class TrafficARIMA(nn.Module):
@@ -100,7 +87,7 @@ class TrafficARIMA(nn.Module):
 
 
 def create_model(name='gru'):
-    factories = dict(gru=TrafficGRU, tcn=TrafficTCN, mlp=TrafficMLP, arima=TrafficARIMA)
+    factories = dict(gru=TrafficGRU, ttm=TrafficTTM, arima=TrafficARIMA)
     if name not in factories:
         raise ValueError(f'Неизвестная модель: {name}')
     return factories[name]()
@@ -114,7 +101,7 @@ def verify_model():
         parameters = sum(p.numel() for p in model.parameters())
         if parameters != 3651:
             raise RuntimeError(f"Неверное число параметров: {parameters}")
-        history = torch.linspace(0, 4, 48, dtype=torch.float32).reshape(2, 8, 3)
+        history = torch.linspace(0, 4, 312, dtype=torch.float32).reshape(2, 52, 3)
         optimizer = torch.optim.Adam(model.parameters(), lr=0.001)
         before = {key: value.clone() for key, value in model.state_dict().items()}
         loss = nn.MSELoss()(model(history), torch.tensor([[0.5, 1.0, 2.0], [1.5, 0.7, 1.0]]))

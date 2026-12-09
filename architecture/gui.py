@@ -22,18 +22,19 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 
 3. Подготовьте модель
 Готовые модели уже входят в проект — можно сразу перейти к шагу 4 или 5.
-В списке «Модель» выберите GRU, TCN, MLP или ARIMA для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все четыре по очереди. Тест при обучении не используется.
+В списке «Модель» выберите GRU, TTM или ARIMA для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все три по очереди. Тест при обучении не используется.
+TTM (IBM TinyTimeMixer) работает на вашем ПК. При обучении программа заново настраивает выходной слой IBM по данным СМ7 и сохраняет лучшие веса в models/ttm/best.pt. Для прогноза повторять обучение не нужно.
 Новая модель заменяет сохранённую после успешного обучения. Остановка прерывает текущую модель: её прежняя версия остаётся. При обучении всех уже завершённые модели сохраняются.
 
 4. Посмотрите качество
-Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TCN, MLP, ARIMA и последние значения на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
+Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, TTM, ARIMA и последние значения на одинаковых примерах. Нужны все три обученные модели: если какой-то нет, нажмите «Обучить все модели».
 Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
-Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TCN, MLP, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
+Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, TTM, ARIMA и последних значений. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
-В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и минимум восемь последовательных наблюдений с шагом 15 минут. Задержки задаются в минутах.
-Оставьте поле «Время t» пустым, чтобы использовать последние восемь строк. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00+00:00.
+В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и минимум 52 последовательных наблюдения с шагом 15 минут. Задержки задаются в минутах.
+Оставьте поле «Время t» пустым, чтобы использовать последние 52 строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00+00:00.
 Нажмите «Получить прогноз»: программа покажет задержки A, B и C через 60 минут и направление с наименьшей прогнозируемой задержкой.
 
 ГДЕ СМОТРЕТЬ РЕЗУЛЬТАТЫ
@@ -87,7 +88,7 @@ class Application:
         frame = ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='СМ7 · Прогноз задержек',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(frame,text='8 наблюдений → GRU / TCN / MLP / ARIMA → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
+        ttk.Label(frame,text='52 наблюдения → GRU / TTM / ARIMA → три задержки через 60 минут').pack(anchor='w',pady=(6,12))
         self.notice = tk.StringVar(value='Выберите действие. Среда подготовлена автоматически.')
         ttk.Label(frame,textvariable=self.notice,wraplength=1000).pack(anchor='w',pady=(0,12))
         selector_row = ttk.Frame(frame)
@@ -200,13 +201,13 @@ class Application:
                 lines.append(f'{name.upper()}: MSE validation {result["validation_mse"]:.6f} мин²; {result["seconds"]:.1f} с')
             lines.append('\nНажмите «Оценить качество на тесте» для общей таблицы сравнения.')
             return '\n'.join(lines)
-        self.run_job('Последовательное обучение GRU, TCN, MLP и ARIMA…',operation,training=True)
+        self.run_job('Последовательное обучение GRU, TTM и ARIMA…',operation,training=True)
 
     def start_evaluation(self):
         def operation(progress):
             from comparison import evaluate_comparison
             return evaluate_comparison(progress=progress)
-        self.run_job('Сравнение GRU, TCN, MLP, ARIMA и последних значений…',operation,on_success=self.show_evaluation)
+        self.run_job('Сравнение GRU, TTM, ARIMA и последних значений…',operation,on_success=self.show_evaluation)
 
     def build_metrics_tab(self):
         self.metrics_notice = tk.StringVar(value='Нажмите «Оценить качество на тесте», чтобы рассчитать показатели.')
@@ -223,7 +224,7 @@ class Application:
         panes.add(help_frame,weight=1)
         columns = ('metric',*MODEL_NAMES,'baseline')
         self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=8)
-        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in MODEL_NAMES),'Последние значения'),(330,115,115,115,115,165)):
+        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in MODEL_NAMES),'Последние значения'),(330,115,115,115,165)):
             self.metrics_table.heading(column,text=label)
             self.metrics_table.column(column,width=width,minwidth=width,stretch=column=='metric',anchor='w' if column=='metric' else 'center')
         self.metrics_table.grid(row=0,column=0,sticky='nsew')
@@ -297,7 +298,7 @@ class Application:
         ttk.Button(row,text='Выбрать файл',command=browse).pack(side='right')
         ttk.Label(frame,text='Время t: ISO 8601 со смещением UTC; пусто — последняя строка истории').pack(anchor='w',pady=(10,4))
         ttk.Entry(frame,textvariable=at).pack(fill='x')
-        ttk.Label(frame,text='Пример: 2025-12-01T12:00:00+00:00. Нужны восемь строк с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
+        ttk.Label(frame,text='Пример: 2025-12-01T12:00:00+00:00. Нужны 52 строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
         def submit():
             history_file=Path(path.get())
             origin=at.get().strip() or None

@@ -1,31 +1,15 @@
 {
-  "comparison_id": "20261205T203129Z-33950188",
-  "groups": [
-    "all"
-  ],
-  "prediction_csv_has_source_column": false,
-  "ui_origin_selector_removed": true,
-  "real_report_and_matrix_button_checked": true,
+  "checked_on": "2026-12-09",
+  "scenario_version": 3,
+  "comparison_id": "20261209T185613Z-188f17ec",
+  "csv_sha256_lf": "c98e6709457b229bdb1e59b67eaf362edcbbd5d85d87591c3dcfec8da0e018a3",
   "models": {
-    "gru": {
-      "rows": 10516,
-      "csv_metrics_recomputed": true,
-      "metadata_matches_current_data": true
-    },
-    "tcn": {
-      "rows": 10516,
-      "csv_metrics_recomputed": true,
-      "metadata_matches_current_data": true
-    },
-    "mlp": {
-      "rows": 10516,
-      "csv_metrics_recomputed": true,
-      "metadata_matches_current_data": true
-    },
-    "arima": {
-      "rows": 10516,
-      "csv_metrics_recomputed": true,
-      "metadata_matches_current_data": true
-    }
-  }
+    "gru": "20261209T185300Z-e90740e5",
+    "ttm": "20261209T185535Z-ad2e16e5",
+    "arima": "20261209T185549Z-3aadce76"
+  },
+  "examples": 10472,
+  "recalculated_from_prediction_files": true,
+  "ttm_head_updated": true,
+  "gui_table_and_matrix_window": true
 }

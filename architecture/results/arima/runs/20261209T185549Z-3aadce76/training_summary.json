@@ -1,0 +1,66 @@
+{
+  "model_name": "arima",
+  "run_id": "20261209T185549Z-3aadce76",
+  "selected_order": [
+    1,
+    0,
+    0
+  ],
+  "validation_candidates": [
+    {
+      "order": [
+        1,
+        0,
+        0
+      ],
+      "validation_mse": 0.025309380612132
+    },
+    {
+      "order": [
+        2,
+        0,
+        0
+      ],
+      "validation_mse": 0.025360228544066797
+    },
+    {
+      "order": [
+        4,
+        0,
+        0
+      ],
+      "validation_mse": 0.025443165093237685
+    },
+    {
+      "order": [
+        1,
+        1,
+        0
+      ],
+      "validation_mse": 0.02844294421514844
+    },
+    {
+      "order": [
+        2,
+        1,
+        0
+      ],
+      "validation_mse": 0.028541936417801107
+    },
+    {
+      "order": [
+        4,
+        1,
+        0
+      ],
+      "validation_mse": 0.02861341630304954
+    }
+  ],
+  "validation_mse": 0.025309380612132,
+  "epochs": 0,
+  "best_epoch": null,
+  "seconds": 2.03,
+  "model_directory": "models/arima",
+  "learning_curve": null,
+  "test_used_for_selection": false
+}

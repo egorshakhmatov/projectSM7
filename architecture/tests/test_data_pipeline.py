@@ -17,7 +17,7 @@ from prepare_data import FIELDS, audit_external, csv_digest, load_data, load_spl
 class DelayDataChecks(unittest.TestCase):
     def test_config_matches_contract(self):
         config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
-        self.assertEqual(config["input"]["window_size"], 8)
+        self.assertEqual(config["input"]["window_size"], 52)
         self.assertEqual(config["input"]["feature_names"], ["delay_A", "delay_B", "delay_C"])
         self.assertEqual(config["input"]["step_minutes"], 15)
         self.assertEqual(config["input"]["horizon_minutes"], 60)
@@ -28,19 +28,19 @@ class DelayDataChecks(unittest.TestCase):
         rows = load_data()
         self.assertEqual(len(rows), 70176)
         self.assertEqual(list(rows[0]), ["timestamp", "is_holiday", "is_weekend", "delay_A", "delay_B", "delay_C", "split"])
-        self.assertEqual(sum(1 for _ in valid_origins(rows)), 70143)
+        self.assertEqual(sum(1 for _ in valid_origins(rows)), 70011)
 
     def test_all_splits(self):
-        for split, count in (("train", 49112), ("validation", 10515), ("test", 10516)):
+        for split, count in (("train", 49068), ("validation", 10471), ("test", 10472)):
             X, y = load_split(split)
             self.assertEqual((len(X), len(y)), (count, count))
-            self.assertEqual((len(X[0]), len(X[0][0]), len(y[0])), (8, 3, 3))
+            self.assertEqual((len(X[0]), len(X[0][0]), len(y[0])), (52, 3, 3))
 
     def test_windows_cannot_jump_over_missing_timestamps(self):
         rows=[{'timestamp':(datetime(2024,1,1,tzinfo=timezone.utc)+timedelta(minutes=15*i)).isoformat(),
-               'split':'train'} for i in range(26)]
-        del rows[12]
-        self.assertEqual(list(valid_origins(rows)),[7,19,20])
+               'split':'train'} for i in range(114)]
+        del rows[56]
+        self.assertEqual(list(valid_origins(rows)),[51,107,108])
 
     def test_launcher_uses_canonical_csv(self):
         run = lambda *args: subprocess.run([sys.executable, "-B", str(ROOT / "run.py"), *args],
@@ -56,7 +56,7 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(json.loads(checked.stdout)["rows"], 70176)
         prepared = run("prepare")
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
-        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [49112, 8, 3])
+        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [49068, 52, 3])
         for command in ("train", "evaluate", "predict"):
             self.assertIn(command, data['implemented_commands'])
             self.assertEqual(run(command, '--help').returncode, 0)
@@ -66,12 +66,12 @@ class ExternalAuditChecks(unittest.TestCase):
     def fixture(self):
         start = datetime(2024, 1, 1, tzinfo=timezone.utc)
         rows = []
-        for i in range(100):
+        for i in range(200):
             stamp = start + timedelta(minutes=15 * i)
             rows.append(dict(timestamp=stamp.isoformat(), is_holiday='0',
                              is_weekend=str(int(stamp.weekday() >= 5)),
                              delay_A=str(i % 5 / 10), delay_B=str(i % 4 / 10), delay_C=str(i % 3 / 10),
-                             split='train' if i < 70 else 'validation' if i < 85 else 'test'))
+                             split='train' if i < 70 else 'validation' if i < 135 else 'test'))
         return rows
 
     def audit(self, rows, fields=FIELDS, cutoff=datetime(2025, 1, 1, tzinfo=timezone.utc)):
@@ -89,7 +89,7 @@ class ExternalAuditChecks(unittest.TestCase):
     def test_valid_external_requires_manual_review(self):
         report = self.audit(self.fixture())
         self.assertEqual(report['status'], 'manual_review_required')
-        self.assertEqual(report['metrics']['train']['candidate_windows_before_provenance'], 59)
+        self.assertEqual(report['metrics']['train']['candidate_windows_before_provenance'], 15)
         self.assertIn('PROVENANCE_REQUIRED', {i['code'] for i in report['issues']})
         self.assertFalse(any(i['level'] == 'error' for i in report['issues']))
 

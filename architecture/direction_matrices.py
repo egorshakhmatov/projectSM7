@@ -36,7 +36,7 @@ def matrices_figure(pair, group_label='Весь тест', tie_policy='accepted'
     maximum = 100 if percentages else max(float(values.max()) for _, values in matrices.values()) or 1
     normalizer = Normalize(vmin=0, vmax=maximum)
     figure = Figure(figsize=(12, 7.3), dpi=100, layout='constrained', facecolor='#f3f6f7')
-    axes = figure.subplots(2, 3, squeeze=False).ravel()
+    axes = figure.subplots(2, 2, squeeze=False).ravel()
     for axis, name in zip(axes, names):
         counts, values = matrices[name]
         axis.imshow(values, cmap='Blues', norm=normalizer, interpolation='nearest', origin='upper')
