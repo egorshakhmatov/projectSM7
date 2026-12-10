@@ -85,13 +85,16 @@ class ComparisonModelChecks(unittest.TestCase):
             return result
         for name in ('arima','ttm_full','ttm_mix'):
             with self.subTest(model=name), tempfile.TemporaryDirectory() as directory:
-                with patch.object(pipeline,'configuration',side_effect=config), patch.object(pipeline,'load_split',return_value=tiny) as loader:
+                times = ['2025-01-01T10:00:00-06:00'] * len(x)
+                samples = tiny if name == 'arima' else (*tiny, times)
+                with patch.object(pipeline,'configuration',side_effect=config), patch.object(pipeline,'load_split',return_value=samples) as loader:
                     summary = pipeline.train(output_directory=directory, model_name=name)
                 self.assertEqual([call.args[0] for call in loader.call_args_list], ['train','validation'])
                 self.assertFalse(summary['test_used_for_selection'])
                 first, _ = pipeline.load_model(directory, name)
                 second, _ = pipeline.load_model(directory, name)
-                self.assertTrue(np.array_equal(pipeline.forecast_array(first,x),pipeline.forecast_array(second,x)))
+                self.assertTrue(np.array_equal(pipeline.forecast_array(first,x,origins=times),
+                                               pipeline.forecast_array(second,x,origins=times)))
                 with self.assertRaises(ValueError):
                     pipeline.load_model(directory, 'gru')
 

@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261209T193712Z-b704b600",
-  "created_at_utc": "2026-12-09T19:37:12.915782+00:00",
+  "run_id": "20261210T071257Z-521f153b",
+  "created_at_utc": "2026-12-10T07:12:57.195909+00:00",
   "input": {
     "window_size": 52,
     "feature_names": [
@@ -11,7 +11,41 @@
     ],
     "units": "minutes",
     "step_minutes": 15,
-    "horizon_minutes": 60
+    "horizon_minutes": 60,
+    "calendar": {
+      "version": 1,
+      "timezone": "UTC-06:00",
+      "horizon_minutes": 60,
+      "holidays": "scenario_us_actual_dates",
+      "features": [
+        "day_1_sin",
+        "day_1_cos",
+        "day_2_sin",
+        "day_2_cos",
+        "day_3_sin",
+        "day_3_cos",
+        "day_4_sin",
+        "day_4_cos",
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun",
+        "weekend",
+        "holiday",
+        "holiday_yesterday",
+        "holiday_tomorrow",
+        "year_sin",
+        "year_cos",
+        "winter",
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "hidden": 48
+    }
   },
   "model": {
     "type": "TinyTimeMixer",
@@ -23,7 +57,8 @@
     "dropout": 0.1,
     "channel_mixing": false,
     "trainable": "all",
-    "initial_sha256": "c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa"
+    "initial_sha256": "c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa",
+    "calendar_head": "affine_per_direction_v1"
   },
   "training": {
     "seed": 42,
@@ -46,22 +81,24 @@
     "matplotlib": "3.10.7"
   },
   "code": {
-    "commit": "e20d821dc25ac5e9921d6cc6bb17b40c62ed2f19",
+    "commit": "e6f3dc7b86f8bbba428ad2aa7acd93b9e668d679",
     "working_tree_dirty": true
   },
   "train_examples": 49068,
   "validation_examples": 10471,
   "test_used_for_selection": false,
   "source_sha256": {
-    "pipeline.py": "b0f2e41b929d2003dff1a21675f0e43f7216d0af3af2442ba8a45e3c818ca027",
+    "pipeline.py": "422308d10ba3d58a731e437a40dff71939f8ab5794a0c8218b423d1a1b21dead",
     "model.py": "0c9041a339e5eef08f24864e4d5bd3e4c3f6641d51e9905dc33d8b7085e6cc56",
     "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e",
-    "ttm/full.py": "32edd237e27c38c39ad17061e6d903a4ff9e72ed8cd242422835212cf23e85f3"
+    "ttm/full.py": "32edd237e27c38c39ad17061e6d903a4ff9e72ed8cd242422835212cf23e85f3",
+    "ttm/calendar_features.py": "6a35a866c37efbc90e713e442df4afe2b7caa26445d6c93bfd0141670ee620f0",
+    "../data-project/prepare_data.py": "ceb8e8affcfd27fd46e0b177f16ff6d29e914ee9b1e803c8a47a0d2a68489cda"
   },
   "source_hash_line_endings": "LF",
   "cpu_threads": 2,
   "training_device": "cuda",
-  "best_epoch": 2,
-  "validation_mse": 0.022945335623161145,
-  "weights_sha256": "896fa3e55ccc1e19b49172aa33835a467610e546495ff5555c33dfaf972bd952"
+  "best_epoch": 7,
+  "validation_mse": 0.01861335798082641,
+  "weights_sha256": "4f3e5a3518b9b4d22778cf845c9b66c9f7d5251a7a15afe9e4d4ca14d142e88d"
 }

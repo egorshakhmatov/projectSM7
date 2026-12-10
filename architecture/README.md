@@ -81,7 +81,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File setup.ps1 -PrepareOnly
 
 Используется единственный [CSV](../data-project/traffic_delays.csv) с [описанием набора](../data-project/provenance.json). 52 отметки от t−765 минут до t образуют X размером [N,52,3], а три задержки в t+60 минут — y размером [N,3]. Все 56 строк от начала истории до цели принадлежат одной выборке. Размеры: 49 068 train, 10 471 validation, 10 472 test.
 
-GRU обучается с нуля. Для [IBM TinyTimeMixer](ttm/README.md) полностью обучаются обе версии. Веса сохранены в models/ttm_full и models/ttm_mix. ARIMA подбирает порядок по validation. Все получают одну историю в минутах. Программа рекомендует первый минимум в порядке A/B/C.
+Обе TTM вычисляют 25 признаков календаря на час прогноза по timestamp. Учитываются время суток, день недели, выходные, праздники США и сезонность в UTC−06:00. GRU обучается с нуля. Для [IBM TinyTimeMixer](ttm/README.md) полностью обучаются обе версии. Веса сохранены в models/ttm_full и models/ttm_mix. ARIMA подбирает порядок по validation. Все получают одну историю в минутах. Программа рекомендует первый минимум в порядке A/B/C.
 
 ## Сохранённые результаты
 
@@ -94,7 +94,7 @@ GRU обучается с нуля. Для [IBM TinyTimeMixer](ttm/README.md) п
 | [training_summary.json](results/training_summary.json) | Сводка поставляемого обучения; журнал и кривая потерь находятся в results/runs |
 | [График всего периода](results/delays_over_time.png), [подробный участок](results/delays_last_week.png) | Исходные задержки по полной дате и времени UTC−06:00 |
 
-Все четыре модели обучены на сценарии с PEMS-BAY. На 10 472 окнах GRU выбрала верное направление в 68,70% случаев, ARIMA в 66,69%, TTM Full в 66,12%, TTM Full + Channel-Mixing в 66,40%. [Сравнение и время обучения](docs/comparison-experiment.md).
+Все четыре модели обучены на сценарии с PEMS-BAY. На 10 472 окнах GRU выбрала верное направление в 68,70% случаев, ARIMA в 66,69%, TTM Full с календарём в 68,69%, TTM Full + Channel-Mixing с календарём в 68,46%. [Сравнение и время обучения](docs/comparison-experiment.md).
 
 ## Документация и дальнейшие проверки
 
@@ -103,6 +103,6 @@ GRU обучается с нуля. Для [IBM TinyTimeMixer](ttm/README.md) п
 - [Инструкция запуска](docs/launch.md), [первый запуск Windows и pip](docs/windows-first-run.md).
 - [Проверки](docs/checks.md), [следующие шаги](docs/next-steps.md) и [описание данных](../data-project/README.md).
 
-Пройден 81 тест. Установка на полностью чистую Windows и полный цикл Ubuntu 24.04 остаются отдельными проверками.
+Пройдены 86 тестов. Установка на полностью чистую Windows и полный цикл Ubuntu 24.04 остаются отдельными проверками.
 
 Ответственный за архитектуру — Борис.

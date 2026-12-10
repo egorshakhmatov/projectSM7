@@ -1,0 +1,12 @@
+{
+  "model_name": "ttm_full",
+  "run_id": "20261210T071257Z-521f153b",
+  "best_epoch": 7,
+  "validation_mse": 0.01861335798082641,
+  "epochs": 12,
+  "seconds": 98.11,
+  "model_directory": "models/ttm_full",
+  "history": "results/ttm_full/runs/20261210T071257Z-521f153b/training_history.json",
+  "learning_curve": "results/ttm_full/runs/20261210T071257Z-521f153b/learning_curve.png",
+  "test_used_for_selection": false
+}

@@ -86,7 +86,7 @@
   </section>
 
   <section id="model">
-    <h2>GRU, IBM TinyTimeMixer и ARIMA</h2><p>TTM обрабатывает историю блоками по четыре значения. В обеих TTM обучаются все используемые слои. Вариант Channel-Mixing учитывает соседние дороги. ARIMA использует последние лаги каждого ряда. Ниже показан путь данных внутри GRU.</p>
+    <h2>GRU, IBM TinyTimeMixer и ARIMA</h2><p>TTM обрабатывает историю блоками по четыре значения и учитывает 25 признаков времени и календаря на час прогноза. В обеих TTM обучаются все используемые слои. Вариант Channel-Mixing учитывает соседние дороги. ARIMA использует последние лаги каждого ряда. Ниже показан путь данных внутри GRU.</p>
     <p>GRU читает наблюдения по порядку и обновляет внутреннюю память. После последнего наблюдения память преобразуется в три прогноза задержки в минутах.</p>
     <div class="pipeline" aria-label="Схема нейросети">
       <span class="step">52 × 3 задержки</span><span class="arrow">→</span><span class="step">Задержки в минутах</span><span class="arrow">→</span><span class="step">GRU 32</span><span class="arrow">→</span><span class="step">Linear 32 → 3</span><span class="arrow">→</span><span class="step">Softplus и минимум</span>
