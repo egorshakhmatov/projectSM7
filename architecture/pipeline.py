@@ -22,6 +22,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, FullTTM, create_model
+from ttm.calendar_features import CALENDAR, CalendarTTM, calendar_tensor
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
@@ -47,9 +48,17 @@ def configuration(model_name='gru'):
     # Copy nested specifications so callers cannot change the registry.
     config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
     if model_name in ('ttm_full', 'ttm_mix'):
+        config['input']['calendar'] = CALENDAR
+        config['model']['calendar_head'] = 'affine_per_direction_v1'
         config['training'].update(trainable='all', batch_size=512, learning_rate=0.0005,
                                   max_epochs=30, early_stopping_patience=5)
     return config
+
+
+def create_forecaster(name):
+    """Desktop models include the calendar head. Legacy experiments use the bare network."""
+    model = create_model(name)
+    return CalendarTTM(model) if isinstance(model, FullTTM) else model
 
 
 def atomic_json(path, payload):
@@ -108,7 +117,7 @@ def load_model(directory=None, model_name='gru'):
     payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
     if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
         raise ValueError('Веса и метаданные относятся к разным запускам.')
-    model = create_model(model_name).cpu()
+    model = create_forecaster(model_name).cpu()
     model.load_state_dict(payload['state_dict'], strict=True)
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError('Веса содержат неконечные значения.')
@@ -133,10 +142,10 @@ def mean_loss(model, loader, criterion, optimizer=None):
     device = next(model.parameters()).device
     total, count = 0.0, 0
     with torch.set_grad_enabled(optimizer is not None):
-        for history, target in loader:
+        for history, target, *context in loader:
             if optimizer is not None:
                 optimizer.zero_grad(set_to_none=True)
-            predictions = model(history.to(device))
+            predictions = model(history.to(device), *(x.to(device) for x in context))
             target = target.to(device)
             loss = criterion(predictions, target)
             if not torch.isfinite(loss):
@@ -182,21 +191,23 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     dataset_hash = csv_digest(DATA / 'traffic_delays.csv')
     provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
     report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
-    x_train, y_train = load_split('train')
-    x_val, y_val = load_split('validation')
+    timed = 'calendar' in config['input']
+    x_train, y_train, *train_times = load_split('train', include_origins=timed)
+    x_val, y_val, *val_times = load_split('validation', include_origins=timed)
     started = time.monotonic()
-    model = create_model(model_name)
-    device = 'cuda' if isinstance(model, FullTTM) and torch.cuda.is_available() else 'cpu'
+    model = create_forecaster(model_name)
+    device = 'cuda' if timed and torch.cuda.is_available() else 'cpu'
     model.to(device)
     report(f'Устройство {device}. Обучаемых параметров: {sum(p.numel() for p in model.parameters() if p.requires_grad)}.')
 
-    def make_dataset(x, y):
+    def make_dataset(x, y, origins=None):
         inputs = torch.from_numpy(np.asarray(x, dtype=np.float32))
-        return TensorDataset(inputs, torch.from_numpy(np.asarray(y, dtype=np.float32)))
+        extra = (calendar_tensor(origins),) if timed else ()
+        return TensorDataset(inputs, torch.from_numpy(np.asarray(y, dtype=np.float32)), *extra)
 
-    train_loader = DataLoader(make_dataset(x_train, y_train), batch_size=settings['batch_size'], shuffle=True,
+    train_loader = DataLoader(make_dataset(x_train, y_train, *train_times), batch_size=settings['batch_size'], shuffle=True,
                               drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
-    val_loader = DataLoader(make_dataset(x_val, y_val), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
+    val_loader = DataLoader(make_dataset(x_val, y_val, *val_times), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
     optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'])
     criterion = nn.MSELoss()
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
@@ -216,7 +227,8 @@ def _train(progress, cancel, output_directory, model_name='gru'):
         'versions': versions, 'code': code_version(), 'train_examples': len(x_train),
         'validation_examples': len(x_val), 'test_used_for_selection': False,
         'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-                          for name in ('pipeline.py', 'model.py', 'config.json', 'ttm/full.py')},
+                          for name in ('pipeline.py', 'model.py', 'config.json', 'ttm/full.py',
+                                       'ttm/calendar_features.py', '../data-project/prepare_data.py')},
         'source_hash_line_endings': 'LF',
         'cpu_threads': 2, 'training_device': device,
     }
@@ -302,7 +314,10 @@ def _train_arima(progress, cancel, output_directory):
     return summary
 
 
-def forecast_array(model, histories, batch_size=512):
+def forecast_array(model, histories, batch_size=512, *, origins=None):
+    timed = isinstance(model, CalendarTTM)
+    if timed and (origins is None or len(origins) != len(histories)):
+        raise ValueError('Укажите время последнего наблюдения каждого окна TTM.')
     result = []
     with torch.inference_mode():
         for start in range(0, len(histories), batch_size):
@@ -310,7 +325,8 @@ def forecast_array(model, histories, batch_size=512):
             batch = torch.tensor(np.asarray(histories[start:start+batch_size]), dtype=dtype)
             if not torch.isfinite(batch).all() or (batch < 0).any():
                 raise ValueError('Входные задержки не представимы конечными неотрицательными float32.')
-            result.append(model(batch).numpy())
+            context = (calendar_tensor(origins[start:start+batch_size]),) if timed else ()
+            result.append(model(batch, *context).numpy())
     if not result:
         raise ValueError('Нет входных окон.')
     predictions = np.concatenate(result).astype(np.float64)
@@ -376,14 +392,14 @@ def evaluate(model_directory=None, output_directory=None, progress=None, model_n
     report('Оценка на отложенных тестовых окнах.')
     x, y = load_split('test')
     actual = np.asarray(y, dtype=np.float64)
-    predictions = forecast_array(model, x)
-    baseline = np.asarray(x, dtype=np.float64)[:, -1, :]
-    result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
-              'groups': {'all': {model_name: metrics(actual, predictions), 'baseline': metrics(actual, baseline)}}}
     rows = load_data()
     origins = [i for i in valid_origins(rows) if rows[i]['split'] == 'test']
     if len(origins) != len(y):
         raise ValueError('Не совпало число временных меток и тестовых примеров.')
+    predictions = forecast_array(model, x, origins=[rows[i]['timestamp'] for i in origins])
+    baseline = np.asarray(x, dtype=np.float64)[:, -1, :]
+    result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
+              'groups': {'all': {model_name: metrics(actual, predictions), 'baseline': metrics(actual, baseline)}}}
     import io
     stream = io.StringIO(newline='')
     fields = ['forecast_origin', 'target_time'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
@@ -449,7 +465,7 @@ def predict(csv_path=None, at=None, model_directory=None, output_path=None, mode
         raise ValueError('Файл прогноза не должен перезаписывать входную историю.')
     model, metadata = load_model(model_directory, model_name)
     history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
-    values = forecast_array(model, history[None, :, :])[0].tolist()
+    values = forecast_array(model, history[None, :, :], origins=[origin])[0].tolist()
     result = {'forecast_origin': origin.astimezone(PROJECT_TZ).isoformat(),
               'target_time': (origin.astimezone(PROJECT_TZ) + timedelta(minutes=60)).isoformat(),
               'predicted_delays_minutes': values, 'selected_light': 'ABC'[int(np.argmin(values))],

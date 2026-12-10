@@ -1,35 +1,35 @@
 {
-  "model_run_id": "20261209T193712Z-b704b600",
+  "model_run_id": "20261210T071257Z-521f153b",
   "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
   "groups": {
     "all": {
       "ttm_full": {
         "examples": 10472,
         "mae_minutes": {
-          "A": 0.11144833058527091,
-          "B": 0.08927007239590566,
-          "C": 0.10788559697354637
+          "A": 0.09364540360657013,
+          "B": 0.07857480679097915,
+          "C": 0.09308362775100336
         },
-        "correct_choice_rate": 0.6611917494270435,
-        "mean_extra_delay_minutes": 0.03306994719251337,
+        "correct_choice_rate": 0.6868792971734148,
+        "mean_extra_delay_minutes": 0.027346874522536292,
         "by_direction": {
           "A": {
-            "selected_examples": 3050,
-            "mae_minutes": 0.11144833058527134,
-            "correct_choice_rate": 0.6554098360655738,
-            "mean_extra_delay_minutes": 0.03548039409836066
+            "selected_examples": 3463,
+            "mae_minutes": 0.09364540360657038,
+            "correct_choice_rate": 0.6569448455096737,
+            "mean_extra_delay_minutes": 0.030271822697083454
           },
           "B": {
-            "selected_examples": 3861,
-            "mae_minutes": 0.0892700723959056,
-            "correct_choice_rate": 0.6638176638176638,
-            "mean_extra_delay_minutes": 0.030955994042994046
+            "selected_examples": 3708,
+            "mae_minutes": 0.078574806790979,
+            "correct_choice_rate": 0.692017259978425,
+            "mean_extra_delay_minutes": 0.024769845738942826
           },
           "C": {
-            "selected_examples": 3561,
-            "mae_minutes": 0.10788559697354652,
-            "correct_choice_rate": 0.6632968267340634,
-            "mean_extra_delay_minutes": 0.033297442291491154
+            "selected_examples": 3301,
+            "mae_minutes": 0.09308362775100369,
+            "correct_choice_rate": 0.7125113601938806,
+            "mean_extra_delay_minutes": 0.027173147531051198
           }
         },
         "direction_matrix": {
@@ -42,35 +42,35 @@
           "columns": "actual",
           "tie_aware_counts": [
             [
-              1999,
-              497,
-              554
+              2275,
+              606,
+              582
             ],
             [
-              719,
-              2563,
-              579
+              591,
+              2566,
+              551
             ],
             [
-              652,
-              547,
-              2362
+              513,
+              436,
+              2352
             ]
           ],
           "canonical_counts": [
             [
-              1999,
-              497,
-              554
+              2275,
+              606,
+              582
             ],
             [
-              742,
-              2540,
-              579
+              611,
+              2546,
+              551
             ],
             [
-              660,
-              556,
+              515,
+              441,
               2345
             ]
           ],

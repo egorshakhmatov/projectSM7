@@ -1,0 +1,12 @@
+{
+  "model_name": "ttm_mix",
+  "run_id": "20261210T071439Z-dc3cc1be",
+  "best_epoch": 5,
+  "validation_mse": 0.01836012251370588,
+  "epochs": 10,
+  "seconds": 94.62,
+  "model_directory": "models/ttm_mix",
+  "history": "results/ttm_mix/runs/20261210T071439Z-dc3cc1be/training_history.json",
+  "learning_curve": "results/ttm_mix/runs/20261210T071439Z-dc3cc1be/learning_curve.png",
+  "test_used_for_selection": false
+}

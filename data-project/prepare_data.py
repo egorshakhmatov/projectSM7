@@ -78,14 +78,17 @@ def load_data(directory: Path = ROOT):
     return rows
 
 
-def load_split(split: str, directory: Path = ROOT):
-    """Return X [N,52,3] and y [N,3] for the unified chronological split."""
+def load_split(split: str, directory: Path = ROOT, *, include_origins=False):
+    """Optionally return the last known timestamp for each X, alongside X and y."""
     if split not in COUNTS:
         raise ValueError(f'Unknown split: {split}')
     rows = load_data(directory)
     delays = [[float(row[key]) for key in DELAYS] for row in rows]
     origins = [i for i in valid_origins(rows) if rows[i]['split'] == split]
-    return [delays[i-WINDOW+1:i+1] for i in origins], [delays[i+HORIZON] for i in origins]
+    samples = [delays[i-WINDOW+1:i+1] for i in origins], [delays[i+HORIZON] for i in origins]
+    if include_origins:
+        return *samples, [rows[i]['timestamp'] for i in origins]
+    return samples
 
 
 def validate(directory: Path = ROOT):

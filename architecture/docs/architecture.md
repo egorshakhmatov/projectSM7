@@ -8,6 +8,11 @@
 flowchart TD
     CSV["traffic_delays.csv + provenance.json"] --> V["Проверка канонического набора"]
     V --> A["load_split: X 52 × 3, y в t + 60 минут"]
+    A --> C["Последняя метка t → календарь на t + 60 мин, UTC−06:00"]
+    C --> TR
+    C --> TE
+    H --> C2["Тот же календарь для прогноза TTM"]
+    C2 --> P
     A --> TR["Train и validation"]
     A --> TE["Test"]
     TR --> T["GRU / TTM: эпоха по validation; ARIMA: порядок по validation"]
@@ -27,6 +32,7 @@ flowchart TD
 |---|---|
 | data-project/prepare_data.py | Единственный адаптер CSV, происхождение, окна и аудит |
 | model.py | Реестр GRU, двух вариантов TTM и ARIMA(p,d,0); единый вход 52×3 |
+| ttm/calendar_features.py | 25 признаков календаря и обучаемая поправка к каждой из трёх задержек TTM |
 | arima_training.py | Коэффициенты ARIMA по train, порядок из шести кандидатов по validation |
 | comparison.py | Последовательное обучение всех моделей и общий отчёт на одинаковом test |
 | direction_matrices.py | Пять матриц 3×3 в отдельном окне, проценты по строкам, правила равных минимумов и экспорт |
