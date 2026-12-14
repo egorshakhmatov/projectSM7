@@ -49,5 +49,5 @@ def evaluate_comparison(progress=None, output_directory=None):
                           for group, pair in combined['groups'].items()}
     atomic_json(run_directory / 'metrics.json', combined)
     atomic_json(destination / 'metrics.json', combined)
-    report('Сравнение завершено: GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и последние значения.')
+    report('Сравнение завершено: GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline.')
     return combined
