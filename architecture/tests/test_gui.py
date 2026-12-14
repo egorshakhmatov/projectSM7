@@ -82,6 +82,7 @@ class EvaluationWindowChecks(unittest.TestCase):
 
     def test_no_origin_selector_and_repeated_report_replace_rows(self):
         self.assertFalse(hasattr(self.app,'group_selector'))
+        self.assertEqual(self.app.metrics_table.heading('baseline', 'text'), 'Baseline')
         self.app.show_evaluation(self.report)
         self.app.show_evaluation(self.report)
         self.assertEqual(len(self.table_values()),9)
@@ -106,6 +107,7 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(self.table_values()[4][1], '55,93')
         self.assertEqual(self.app.metrics_table['columns'], ('metric','gru','arima','ttm_full','ttm_mix','baseline'))
         self.assertEqual(self.table_values()[1][-1], '10,22')
+        self.assertEqual(self.app.metrics_table.heading('baseline', 'text'), 'Baseline')
         self.assertTrue(all(not button.instate(['disabled']) for button in self.app.actions))
 
     def test_failed_evaluation_keeps_previous_table_and_shows_error(self):

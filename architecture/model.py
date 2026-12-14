@@ -7,7 +7,7 @@ from torch import nn
 MODEL_NAMES = ('gru', 'arima', 'ttm_full', 'ttm_mix')
 MODEL_LABELS = {name: name.upper() for name in MODEL_NAMES}
 MODEL_LABELS.update(ttm_full='TTM Full', ttm_mix='TTM Full + Channel-Mixing')
-MODEL_LABELS['baseline'] = 'Последние значения'
+MODEL_LABELS['baseline'] = 'Baseline'
 MODEL_SPECS = {
     'gru': dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                 bidirectional=False, bias=True, dropout=0, batch_first=True,

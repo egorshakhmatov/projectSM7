@@ -48,6 +48,7 @@ class DirectionMatrixChecks(unittest.TestCase):
         figure = matrices_figure(pair)
         matrices = [axis for axis in figure.axes if axis.images]
         self.assertEqual(len(matrices),5)
+        self.assertEqual(matrices[-1].get_title().splitlines()[0], 'Baseline')
         self.assertTrue(all(axis.get_xlabel()=='Фактически лучшее направление' for axis in matrices))
         self.assertTrue(all(axis.get_ylabel()=='Предсказанное направление' for axis in matrices))
         self.assertEqual(matrices[0].images[0].origin,'upper')
