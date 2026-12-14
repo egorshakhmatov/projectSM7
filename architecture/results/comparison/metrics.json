@@ -1,8 +1,8 @@
 {
-  "comparison_id": "20261210T071622Z-00283a2b",
-  "created_at_utc": "2026-12-10T07:16:22.861454+00:00",
+  "comparison_id": "20261210T073033Z-de1d47b0",
+  "created_at_utc": "2026-12-10T07:30:33.811157+00:00",
   "model_run_ids": {
-    "gru": "20261209T193440Z-0d98a164",
+    "gru": "20261210T072847Z-b96a4b1d",
     "arima": "20261209T193655Z-425a9a77",
     "ttm_full": "20261210T071257Z-521f153b",
     "ttm_mix": "20261210T071439Z-dc3cc1be"
@@ -12,30 +12,30 @@
       "gru": {
         "examples": 10472,
         "mae_minutes": {
-          "A": 0.10018058506309598,
-          "B": 0.08488726305646312,
-          "C": 0.09773135403107344
+          "A": 0.09224590109408508,
+          "B": 0.0805758294133232,
+          "C": 0.09348456455026118
         },
-        "correct_choice_rate": 0.6869747899159664,
-        "mean_extra_delay_minutes": 0.027758669977081738,
+        "correct_choice_rate": 0.682009167303285,
+        "mean_extra_delay_minutes": 0.028003309491978608,
         "by_direction": {
           "A": {
-            "selected_examples": 3886,
-            "mae_minutes": 0.10018058506309585,
-            "correct_choice_rate": 0.6253216675244467,
-            "mean_extra_delay_minutes": 0.03498060885229027
+            "selected_examples": 3748,
+            "mae_minutes": 0.09224590109408552,
+            "correct_choice_rate": 0.6387406616862327,
+            "mean_extra_delay_minutes": 0.03264848265741729
           },
           "B": {
-            "selected_examples": 3332,
-            "mae_minutes": 0.08488726305646302,
-            "correct_choice_rate": 0.7232893157262905,
-            "mean_extra_delay_minutes": 0.02213150390156063
+            "selected_examples": 3943,
+            "mae_minutes": 0.08057582941332307,
+            "correct_choice_rate": 0.6768957646462085,
+            "mean_extra_delay_minutes": 0.026251422267309157
           },
           "C": {
-            "selected_examples": 3254,
-            "mae_minutes": 0.09773135403107368,
-            "correct_choice_rate": 0.7234173325138291,
-            "mean_extra_delay_minutes": 0.02489612015980332
+            "selected_examples": 2781,
+            "mae_minutes": 0.09348456455026158,
+            "correct_choice_rate": 0.7475728155339806,
+            "mean_extra_delay_minutes": 0.02422681984897519
           }
         },
         "direction_matrix": {
@@ -48,36 +48,36 @@
           "columns": "actual",
           "tie_aware_counts": [
             [
-              2430,
-              767,
-              689
+              2394,
+              610,
+              744
             ],
             [
-              482,
-              2410,
-              440
+              615,
+              2669,
+              659
             ],
             [
-              472,
-              428,
-              2354
+              368,
+              334,
+              2079
             ]
           ],
           "canonical_counts": [
             [
-              2430,
-              767,
-              689
+              2394,
+              610,
+              744
             ],
             [
-              499,
-              2393,
-              440
+              638,
+              2646,
+              659
             ],
             [
-              472,
-              433,
-              2349
+              369,
+              337,
+              2075
             ]
           ],
           "actual_tie_examples": 75,
@@ -392,10 +392,10 @@
     }
   },
   "prediction_files": {
-    "gru": "runs/20261210T071622Z-00283a2b/gru/test_predictions.csv",
-    "arima": "runs/20261210T071622Z-00283a2b/arima/test_predictions.csv",
-    "ttm_full": "runs/20261210T071622Z-00283a2b/ttm_full/test_predictions.csv",
-    "ttm_mix": "runs/20261210T071622Z-00283a2b/ttm_mix/test_predictions.csv"
+    "gru": "runs/20261210T073033Z-de1d47b0/gru/test_predictions.csv",
+    "arima": "runs/20261210T073033Z-de1d47b0/arima/test_predictions.csv",
+    "ttm_full": "runs/20261210T073033Z-de1d47b0/ttm_full/test_predictions.csv",
+    "ttm_mix": "runs/20261210T073033Z-de1d47b0/ttm_mix/test_predictions.csv"
   },
   "direction_metric_basis": "conditioned_on_recommended_direction",
   "test_used_for_selection": false,

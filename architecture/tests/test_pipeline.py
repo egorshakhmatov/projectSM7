@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 import torch
 import pipeline as p
-from model import TrafficGRU
+from ttm.calendar_features import calendar_tensor
 
 
 class PipelineChecks(unittest.TestCase):
@@ -76,12 +76,13 @@ class PipelineChecks(unittest.TestCase):
 
     def test_artifact_roundtrip_and_corruption(self):
         with tempfile.TemporaryDirectory() as folder:
-            model = TrafficGRU().eval()
+            model = p.create_forecaster('gru').eval()
             p.save_model(model,self.metadata(),folder)
             restored, _ = p.load_model(folder)
             with torch.inference_mode():
                 x = torch.zeros(1,52,3)
-                self.assertTrue(torch.equal(model(x),restored(x)))
+                calendar = calendar_tensor(['2025-01-01T08:30:00-06:00'])
+                self.assertTrue(torch.equal(model(x, calendar),restored(x, calendar)))
             weights = Path(folder)/'best.pt'
             weights.write_bytes(weights.read_bytes()+b'changed')
             with self.assertRaises(ValueError): p.load_model(folder)
@@ -90,13 +91,13 @@ class PipelineChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             metadata = self.metadata()
             metadata['input']['feature_names'].reverse()
-            p.save_model(TrafficGRU(),metadata,folder)
+            p.save_model(p.create_forecaster('gru'),metadata,folder)
             with self.assertRaises(ValueError): p.load_model(folder)
 
     def test_prediction_output_and_input_preservation(self):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
-            p.save_model(TrafficGRU(),self.metadata(),directory)
+            p.save_model(p.create_forecaster('gru'),self.metadata(),directory)
             history = directory/'history.csv'
             self.history(history)
             original = history.read_bytes()
@@ -108,18 +109,18 @@ class PipelineChecks(unittest.TestCase):
             with self.assertRaises(ValueError): p.predict(history,model_directory=directory,output_path=history)
 
     def test_cancelled_training_keeps_published_weights(self):
-        tiny = ([[[.1,.2,.3]]*52], [[.2,.3,.4]])
+        tiny = ([[[.1,.2,.3]]*52], [[.2,.3,.4]], ['2025-01-01T08:00:00-06:00'])
         cancel = threading.Event()
         cancel.set()
         with tempfile.TemporaryDirectory() as folder, patch.object(p,'load_split',return_value=tiny):
-            p.save_model(TrafficGRU(),self.metadata(),folder)
+            p.save_model(p.create_forecaster('gru'),self.metadata(),folder)
             before=(Path(folder)/'best.pt').read_bytes()
             with self.assertRaises(ValueError):
                 p.train(cancel=cancel,output_directory=folder)
             self.assertEqual((Path(folder)/'best.pt').read_bytes(),before)
 
     def test_training_never_requests_test_and_weights_select_validation(self):
-        tiny = ([[[.1,.2,.3]]*52]*3, [[.2,.3,.4]]*3)
+        tiny = ([[[.1,.2,.3]]*52]*3, [[.2,.3,.4]]*3, ['2025-01-01T08:00:00-06:00']*3)
         settings = p.configuration()
         settings['training']['max_epochs']=3
         losses = iter([.8,.4,.7,.5,.6,.4])
