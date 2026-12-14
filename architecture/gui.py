@@ -32,6 +32,7 @@ GRU и обе TTM учитывают время суток, день недел�
 Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
 Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
 Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
+Рядом нажмите «Кривые обучения», чтобы посмотреть ошибки train и validation по эпохам трёх нейросетей и сохранённую лучшую эпоху. Оценка на test для этого не нужна.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через час» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
@@ -148,6 +149,7 @@ class Application:
         self.model_selector.configure(state='disabled' if busy else 'readonly')
         for button in self.actions: button.state(['disabled'] if busy else ['!disabled'])
         self.cancel_button.state(['!disabled'] if busy and training else ['disabled'])
+        self.learning_curves_button.state(['disabled'] if busy and training else ['!disabled'])
         if busy:
             self.bar.pack(fill='x',pady=(12,4),before=self.tabs)
             self.bar.start(12)
@@ -218,6 +220,8 @@ class Application:
         row.pack(fill='x',pady=(0,8))
         self.matrix_button = ttk.Button(row,text='Матрицы рекомендаций',command=self.open_matrices,state='disabled')
         self.matrix_button.pack(side='right',padx=(10,0))
+        self.learning_curves_button = ttk.Button(row,text='Кривые обучения',command=self.open_learning_curves)
+        self.learning_curves_button.pack(side='right')
         panes = ttk.Panedwindow(self.metrics_tab,orient='vertical')
         panes.pack(fill='both',expand=True)
         table_frame = ttk.Frame(panes)
@@ -280,6 +284,13 @@ class Application:
             open_direction_matrices(self.window,self.evaluation_result)
         except (ValueError,KeyError) as error:
             messagebox.showerror('Матрицы рекомендаций',str(error),parent=self.window)
+
+    def open_learning_curves(self):
+        try:
+            from learning_curves import open_learning_curves
+            open_learning_curves(self.window,ROOT,self.evaluation_result)
+        except (OSError, ValueError, KeyError) as error:
+            messagebox.showerror('Кривые обучения',str(error),parent=self.window)
 
     def prediction_dialog(self):
         dialog=tk.Toplevel(self.window)
