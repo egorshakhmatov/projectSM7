@@ -120,6 +120,17 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(self.app.tabs.select(), str(self.app.log_tab))
         self.assertIn('Не найдена модель', self.app.text.get('1.0', 'end'))
 
+    def test_learning_curves_button_available_before_test(self):
+        self.assertFalse(self.app.learning_curves_button.instate(['disabled']))
+        self.assertIs(self.app.learning_curves_button.master,self.app.matrix_button.master)
+        with patch('learning_curves.open_learning_curves') as opener:
+            self.app.learning_curves_button.invoke()
+            opener.assert_called_once_with(self.window,gui.ROOT,None)
+        self.app.set_busy(True,training=True)
+        self.assertTrue(self.app.learning_curves_button.instate(['disabled']))
+        self.app.set_busy(False)
+        self.assertFalse(self.app.learning_curves_button.instate(['disabled']))
+
     def test_matrix_button_opens_whole_test(self):
         self.assertTrue(self.app.matrix_button.instate(['disabled']))
         self.app.show_evaluation(self.report)
