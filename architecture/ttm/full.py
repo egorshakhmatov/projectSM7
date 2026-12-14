@@ -1,4 +1,4 @@
-"""Trainable PyTorch implementation of IBM TTM 52-16-ft-r2.1, horizon four.
+"""Trainable PyTorch implementation of IBM TTM 52-16-ft-r2.1, adapted for a direct 30-day forecast.
 
 Adapted from granite-tsfm 0.3.2 (Copyright contributors to TSFM, Apache-2.0).
 Only the path used by this checkpoint is implemented. See LICENSE and README.md.
@@ -65,6 +65,10 @@ class FullTTM(nn.Module):
         for key, value in self.state_dict().items():
             if '.channel.' in key:
                 initial[key] = torch.zeros_like(value) if '.fc2.' in key else value
+        # The IBM head row was pretrained for +60 min. Discard it for +30 days,
+        # starting the new regression head at a local-mean forecast.
+        initial['head.weight'] = torch.zeros_like(self.head.weight)
+        initial['head.bias'] = torch.zeros_like(self.head.bias)
         self.load_state_dict(initial, strict=True)
 
     def forward(self, history):

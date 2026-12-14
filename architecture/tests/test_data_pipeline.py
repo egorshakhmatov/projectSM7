@@ -11,7 +11,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT.parent / "data-project"
 sys.path.insert(0, str(DATA))
-from prepare_data import FIELDS, audit_external, csv_digest, load_data, load_split, valid_origins
+from prepare_data import FIELDS, audit_external, csv_digest, load_data, load_split, valid_origins, seasonal_naive
+from forecast_contract import HORIZON, HORIZON_MINUTES, WINDOW, MIN_HISTORY, SEASONAL_LOOKBACK
 
 
 class DelayDataChecks(unittest.TestCase):
@@ -20,7 +21,7 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(config["input"]["window_size"], 52)
         self.assertEqual(config["input"]["feature_names"], ["delay_A", "delay_B", "delay_C"])
         self.assertEqual(config["input"]["step_minutes"], 15)
-        self.assertEqual(config["input"]["horizon_minutes"], 60)
+        self.assertEqual(config["input"]["horizon_minutes"], HORIZON_MINUTES)
         self.assertEqual(config["training"]["loss"], "MSELoss")
         self.assertEqual(config["model"]["output_size"], 3)
 
@@ -28,7 +29,7 @@ class DelayDataChecks(unittest.TestCase):
         rows = load_data()
         self.assertEqual(len(rows), 70176)
         self.assertEqual(list(rows[0]), ["timestamp", "is_holiday", "is_weekend", "delay_A", "delay_B", "delay_C", "split"])
-        self.assertEqual(sum(1 for _ in valid_origins(rows)), 70011)
+        self.assertEqual(sum(1 for _ in valid_origins(rows)), 60096)
 
     def test_fixed_timezone_including_both_clock_transitions(self):
         rows = load_data()
@@ -42,16 +43,36 @@ class DelayDataChecks(unittest.TestCase):
             self.assertEqual(calendar.setdefault(day, flags), flags)
 
     def test_all_splits(self):
-        for split, count in (("train", 49068), ("validation", 10471), ("test", 10472)):
+        for split, count in (("train", 45763), ("validation", 7166), ("test", 7167)):
             X, y = load_split(split)
             self.assertEqual((len(X), len(y)), (count, count))
             self.assertEqual((len(X[0]), len(X[0][0]), len(y[0])), (52, 3, 3))
 
+    def test_seasonal_naive_target_and_split_isolation(self):
+        rows=load_data()
+        origins=list(valid_origins(rows))
+        for split in ('train','validation','test'):
+            ids=[i for i in origins if rows[i]['split']==split]
+            baselines=seasonal_naive(rows,ids)
+            x,y,times=load_split(split,include_origins=True)
+            for i,j in enumerate(ids):
+                r=j-SEASONAL_LOOKBACK
+                self.assertEqual(baselines[i],[float(rows[r][k]) for k in ('delay_A','delay_B','delay_C')])
+                self.assertEqual(rows[r]['split'],rows[j+HORIZON]['split'])
+                self.assertEqual(datetime.fromisoformat(rows[j+HORIZON]['timestamp'])-
+                                 datetime.fromisoformat(rows[r]['timestamp']),timedelta(days=35))
+                self.assertEqual(y[i],[float(rows[j+HORIZON][k]) for k in ('delay_A','delay_B','delay_C')])
+                self.assertEqual(times[i],rows[j]['timestamp'])
+            self.assertEqual(datetime.fromisoformat(rows[ids[0]+HORIZON]['timestamp'])-
+                             datetime.fromisoformat(rows[ids[0]]['timestamp']),timedelta(days=30))
+        with self.assertRaises(ValueError):
+            seasonal_naive(rows,[SEASONAL_LOOKBACK-1])
+
     def test_windows_cannot_jump_over_missing_timestamps(self):
         rows=[{'timestamp':(datetime(2024,1,1,tzinfo=timezone.utc)+timedelta(minutes=15*i)).isoformat(),
-               'split':'train'} for i in range(114)]
-        del rows[56]
-        self.assertEqual(list(valid_origins(rows)),[51,107,108])
+               'split':'train'} for i in range(2*(MIN_HISTORY+HORIZON)+1)]
+        del rows[MIN_HISTORY+HORIZON]
+        self.assertEqual(list(valid_origins(rows)),[MIN_HISTORY-1,2*MIN_HISTORY+HORIZON-1])
 
     def test_launcher_uses_canonical_csv(self):
         run = lambda *args: subprocess.run([sys.executable, "-B", str(ROOT / "run.py"), *args],
@@ -67,7 +88,7 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(json.loads(checked.stdout)["rows"], 70176)
         prepared = run("prepare")
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
-        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [49068, 52, 3])
+        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [45763, 52, 3])
         for command in ("train", "evaluate", "predict"):
             self.assertIn(command, data['implemented_commands'])
             self.assertEqual(run(command, '--help').returncode, 0)
@@ -77,12 +98,13 @@ class ExternalAuditChecks(unittest.TestCase):
     def fixture(self):
         start = datetime(2024, 1, 1, tzinfo=timezone.utc)
         rows = []
-        for i in range(200):
+        size=MIN_HISTORY+HORIZON+14
+        for i in range(3*size):
             stamp = start + timedelta(minutes=15 * i)
             rows.append(dict(timestamp=stamp.isoformat(), is_holiday='0',
                              is_weekend=str(int(stamp.weekday() >= 5)),
                              delay_A=str(i % 5 / 10), delay_B=str(i % 4 / 10), delay_C=str(i % 3 / 10),
-                             split='train' if i < 70 else 'validation' if i < 135 else 'test'))
+                             split='train' if i < size else 'validation' if i < 2*size else 'test'))
         return rows
 
     def audit(self, rows, fields=FIELDS, cutoff=datetime(2025, 1, 1, tzinfo=timezone.utc)):

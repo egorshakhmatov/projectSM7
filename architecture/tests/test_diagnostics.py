@@ -38,7 +38,7 @@ class SavedPredictionDiagnosticChecks(unittest.TestCase):
             self.assertEqual(result['pairwise'][0]['choice_agreement_rate'],.5)
             self.assertEqual(result['pairwise'][0]['mean_absolute_prediction_difference_seconds'],40)
             self.assertEqual(result['pairwise'][0]['exactly_equal_prediction_rows'],1)
-            self.assertIsNone(result['last_value_to_target_correlation']['B'])
+            self.assertIsNone(result['seasonal_reference_to_target_correlation']['B'])
             self.assertEqual(before,report.read_bytes())
 
     def test_different_test_targets_are_rejected(self):

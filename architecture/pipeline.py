@@ -22,12 +22,14 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, create_model
+from forecast_contract import (WINDOW, HORIZON, HORIZON_MINUTES, STEP_MINUTES,
+                               SEASONAL_LOOKBACK, BASELINE_SPEC)
 from ttm.calendar_features import CALENDAR, CalendarForecaster, calendar_tensor
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
 sys.path.insert(0, str(DATA))
-from prepare_data import PROJECT_TZ, DELAYS, COUNTS, csv_digest, load_data, load_split, valid_origins
+from prepare_data import PROJECT_TZ, DELAYS, COUNTS, csv_digest, load_data, load_split, valid_origins, seasonal_naive
 
 TRAIN_LOCK = threading.Lock()
 
@@ -38,9 +40,11 @@ def configuration(model_name='gru'):
                           bidirectional=False, bias=True, dropout=0, batch_first=True,
                           output_size=3, output_activation='softplus')
     if config['model'] != expected_model or config['input'] != dict(
-        window_size=52, feature_names=list(DELAYS), units='minutes', step_minutes=15, horizon_minutes=60
+        window_size=WINDOW, feature_names=list(DELAYS), units='minutes', step_minutes=STEP_MINUTES, horizon_minutes=HORIZON_MINUTES
     ):
         raise ValueError('Конфигурация несовместима с реализованной GRU 52 × 3 → 3.')
+    if config.get('baseline') != BASELINE_SPEC:
+        raise ValueError('Неверная конфигурация Seasonal Naive.')
     if config['training']['loss'] != 'MSELoss' or config['training']['optimizer'] != 'Adam':
         raise ValueError('Поддерживаются MSELoss и Adam.')
     if model_name not in MODEL_NAMES:
@@ -220,7 +224,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     best_loss, best_epoch, stale = float('inf'), 0, 0
     history = []
     versions = {name: importlib.metadata.version(name) for name in ('torch', 'numpy', 'pandas', 'matplotlib')}
-    sources = ['pipeline.py', 'model.py', 'config.json', 'ttm/calendar_features.py', '../data-project/prepare_data.py']
+    sources = ['pipeline.py', 'model.py', 'config.json', 'ttm/calendar_features.py', 'forecast_contract.py', '../data-project/prepare_data.py']
     if model_name in ('ttm_full', 'ttm_mix'):
         sources.append('ttm/full.py')
     training_metadata = {
@@ -293,7 +297,7 @@ def _train_arima(progress, cancel, output_directory):
         'code': code_version(), 'train_examples': len(x_train), 'validation_examples': len(x_val),
         'test_used_for_selection': False, **selection,
         'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-                          for name in ('pipeline.py', 'model.py', 'arima_training.py', 'config.json')},
+                          for name in ('pipeline.py', 'model.py', 'arima_training.py', 'config.json', 'forecast_contract.py', '../data-project/prepare_data.py')},
         'source_hash_line_endings': 'LF',
     }
     result_base = Path(output_directory) / 'training_results' if output_directory else ROOT / 'results' / 'arima'
@@ -400,17 +404,19 @@ def evaluate(model_directory=None, output_directory=None, progress=None, model_n
     if len(origins) != len(y):
         raise ValueError('Не совпало число временных меток и тестовых примеров.')
     predictions = forecast_array(model, x, origins=[rows[i]['timestamp'] for i in origins])
-    baseline = np.asarray(x, dtype=np.float64)[:, -1, :]
+    baseline = np.asarray(seasonal_naive(rows, origins), dtype=np.float64)
     result = {'model_run_id': metadata['run_id'], 'csv_sha256_lf': metadata['csv_sha256_lf'],
+              'horizon_steps': HORIZON, 'baseline_spec': BASELINE_SPEC,
               'groups': {'all': {model_name: metrics(actual, predictions), 'baseline': metrics(actual, baseline)}}}
     import io
     stream = io.StringIO(newline='')
-    fields = ['forecast_origin', 'target_time'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
+    fields = ['forecast_origin', 'target_time', 'baseline_reference_time'] + [f'{prefix}_{name}' for prefix in ('actual', 'predicted', 'baseline') for name in 'ABC'] + ['model_choice', 'baseline_choice', 'model_extra_delay', 'baseline_extra_delay']
     writer = csv.DictWriter(stream, fieldnames=fields)
     writer.writeheader()
     for index, origin in enumerate(origins):
         chosen, base_choice = int(predictions[index].argmin()), int(baseline[index].argmin())
-        record = {'forecast_origin': rows[origin]['timestamp'], 'target_time': rows[origin+4]['timestamp'],
+        record = {'forecast_origin': rows[origin]['timestamp'], 'target_time': rows[origin+HORIZON]['timestamp'],
+                  'baseline_reference_time': rows[origin-SEASONAL_LOOKBACK]['timestamp'],
                   'model_choice': 'ABC'[chosen], 'baseline_choice': 'ABC'[base_choice],
                   'model_extra_delay': float(actual[index, chosen]-actual[index].min()),
                   'baseline_extra_delay': float(actual[index, base_choice]-actual[index].min())}
@@ -470,8 +476,9 @@ def predict(csv_path=None, at=None, model_directory=None, output_path=None, mode
     history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
     values = forecast_array(model, history[None, :, :], origins=[origin])[0].tolist()
     result = {'forecast_origin': origin.astimezone(PROJECT_TZ).isoformat(),
-              'target_time': (origin.astimezone(PROJECT_TZ) + timedelta(minutes=60)).isoformat(),
-              'predicted_delays_minutes': values, 'selected_light': 'ABC'[int(np.argmin(values))],
+              'target_time': (origin.astimezone(PROJECT_TZ) + timedelta(minutes=HORIZON_MINUTES)).isoformat(),
+              'predicted_delays_minutes': values, 'predicted_delays_seconds': [value*60 for value in values],
+              'selected_light': 'ABC'[int(np.argmin(values))],
               'model_run_id': metadata['run_id'], 'model_name': model_name}
     if output_path:
         atomic_json(output_path, result)
@@ -491,5 +498,5 @@ def make_control_example(model_directory=None):
     atomic_bytes(destination / 'history.csv', stream.getvalue().encode('utf-8'))
     result = predict(destination / 'history.csv', model_directory=model_directory)
     atomic_json(destination / 'expected_prediction.json', result)
-    atomic_json(destination / 'actual_target.json', {key: rows[origin+4][key] for key in ['timestamp', *DELAYS]})
+    atomic_json(destination / 'actual_target.json', {key: rows[origin+HORIZON][key] for key in ['timestamp', *DELAYS]})
     return result

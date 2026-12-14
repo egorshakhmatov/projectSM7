@@ -1,6 +1,6 @@
 {
-  "specification_version": 3,
-  "basis": "Согласованная постановка: задержки, шаг 15 минут, горизонт 60 минут",
+  "specification_version": 4,
+  "basis": "ТЗ, 8.2: задержки, шаг 15 минут, горизонт 30 дней",
   "device": "cpu",
   "input": {
     "window_size": 52,
@@ -11,7 +11,7 @@
     ],
     "units": "minutes",
     "step_minutes": 15,
-    "horizon_minutes": 60
+    "horizon_minutes": 43200
   },
   "model": {
     "type": "GRU",
@@ -42,5 +42,11 @@
     "model_metadata": "models/metadata.json",
     "results": "results",
     "provenance": "../data-project/provenance.json"
+  },
+  "baseline": {
+    "type": "SeasonalNaive",
+    "period_days": 35,
+    "period_steps": 3360,
+    "lookback_steps": 480
   }
 }

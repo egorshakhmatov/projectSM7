@@ -25,24 +25,24 @@ class CalendarChecks(unittest.TestCase):
             self.assertEqual(int(day.weekday() >= 5), int(row['is_weekend']))
 
     def test_target_rolls_over_to_correct_local_day(self):
-        local = fields('2024-12-31T23:15:00-06:00')
-        self.assertEqual(local, fields('2025-01-01T05:15:00Z'))
+        local = fields('2024-12-02T00:15:00-06:00')
+        self.assertEqual(local, fields('2024-12-02T06:15:00Z'))
         self.assertEqual([local[k] for k in ('holiday', 'wed', 'winter', 'weekend')], [1, 1, 1, 0])
-        self.assertEqual(fields('2024-12-31T22:45:00-06:00')['holiday_tomorrow'], 1)
-        self.assertEqual(fields('2025-01-02T10:00:00-06:00')['holiday_yesterday'], 1)
-        self.assertEqual(fields('2025-07-04T23:45:00-06:00')['sat'], 1)
-        self.assertEqual(fields('2025-07-04T23:45:00-06:00')['weekend'], 1)
-        self.assertEqual(fields('2025-07-04T23:45:00-06:00')['holiday'], 0)
+        self.assertEqual(fields('2024-12-01T23:45:00-06:00')['holiday_tomorrow'], 1)
+        self.assertEqual(fields('2024-12-03T10:00:00-06:00')['holiday_yesterday'], 1)
+        self.assertEqual(fields('2025-06-05T00:45:00-06:00')['sat'], 1)
+        self.assertEqual(fields('2025-06-05T00:45:00-06:00')['weekend'], 1)
+        self.assertEqual(fields('2025-06-05T00:45:00-06:00')['holiday'], 0)
         with self.assertRaises(ValueError):
             features('2025-01-01T00:00:00')
 
     def test_season_boundaries_and_quarter_hours(self):
         for month, name in [(3,'spring'), (6,'summer'), (9,'autumn'), (12,'winter')]:
             t = datetime.fromisoformat(f'2024-{month:02d}-01T00:00:00-06:00')
-            sample = fields(t - timedelta(hours=1))
+            sample = fields(t - timedelta(days=30))
             self.assertEqual(sample[name], 1)
             self.assertAlmostEqual(sample['day_1_cos'], 1)
-            self.assertGreater(fields(t - timedelta(minutes=45))['day_1_sin'], 0)
+            self.assertGreater(fields(t - timedelta(days=30) + timedelta(minutes=15))['day_1_sin'], 0)
         self.assertTrue(np.isfinite(features('2024-02-29T22:15:00-06:00')).all())
 
     def test_calendar_contract_matches_across_neural_models(self):
@@ -85,4 +85,4 @@ class CalendarChecks(unittest.TestCase):
             self.assertFalse(np.allclose(forecasts[0], forecasts[1]))
             single = pipeline.predict(path, model_name=name)
             np.testing.assert_allclose(single['predicted_delays_minutes'], forecasts[0], atol=1e-6)
-            self.assertEqual(single['target_time'], (origin + timedelta(hours=1)).isoformat())
+            self.assertEqual(single['target_time'], (origin + timedelta(days=30)).isoformat())
