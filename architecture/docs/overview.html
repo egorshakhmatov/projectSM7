@@ -86,14 +86,14 @@
   </section>
 
   <section id="model">
-    <h2>GRU, IBM TinyTimeMixer и ARIMA</h2><p>TTM обрабатывает историю блоками по четыре значения и учитывает 25 признаков времени и календаря на час прогноза. В обеих TTM обучаются все используемые слои. Вариант Channel-Mixing учитывает соседние дороги. ARIMA использует последние лаги каждого ряда. Ниже показан путь данных внутри GRU.</p>
+    <h2>GRU, IBM TinyTimeMixer и ARIMA</h2><p>GRU и обе TTM учитывают 25 признаков календаря на час прогноза. TTM обрабатывает историю блоками по четыре значения. В обеих TTM обучаются все используемые слои. Вариант Channel-Mixing учитывает соседние дороги. ARIMA использует последние лаги каждого ряда. Ниже показан путь данных внутри GRU.</p>
     <p>GRU читает наблюдения по порядку и обновляет внутреннюю память. После последнего наблюдения память преобразуется в три прогноза задержки в минутах.</p>
     <div class="pipeline" aria-label="Схема нейросети">
-      <span class="step">52 × 3 задержки</span><span class="arrow">→</span><span class="step">Задержки в минутах</span><span class="arrow">→</span><span class="step">GRU 32</span><span class="arrow">→</span><span class="step">Linear 32 → 3</span><span class="arrow">→</span><span class="step">Softplus и минимум</span>
+      <span class="step">52 × 3 задержки</span><span class="arrow">→</span><span class="step">Задержки в минутах</span><span class="arrow">→</span><span class="step">GRU 32</span><span class="arrow">→</span><span class="step">Linear 32 → 3</span><span class="arrow">→</span><span class="step">Softplus</span><span class="arrow">→</span><span class="step">Календарная поправка и минимум</span>
     </div>
     <div class="cards" style="margin-top:16px">
       <article class="card"><h3>Соответствует задаче</h3><p>Обрабатывает 52 наблюдения. Ответ — три прогнозируемые задержки через 60 минут.</p></article>
-      <article class="card"><h3>Компактная структура</h3><p>Один слой GRU и выходной слой: 3 651 обучаемый параметр. У LSTM того же размера — 4 835 параметров.</p></article>
+      <article class="card"><h3>Компактная структура</h3><p>В GRU с выходным слоем 3 651 параметр. Календарный блок добавляет 3 894. Вместе обучаются 7 545 параметров.</p></article>
       <article class="card"><h3>Качество проверим</h3><p>Сравнение с прогнозом последних значений: MAE по направлениям, верные рекомендации и дополнительная задержка. Метрики сохранены по всему тесту без разделения по происхождению.</p></article>
     </div>
     <p class="muted">Во время обучения MSELoss сравнивает прогнозируемые и фактические задержки. При равенстве минимума выбирается первое направление.</p>

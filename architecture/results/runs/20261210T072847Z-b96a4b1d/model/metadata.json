@@ -1,0 +1,102 @@
+{
+  "artifact_version": 1,
+  "run_id": "20261210T072847Z-b96a4b1d",
+  "created_at_utc": "2026-12-10T07:28:47.525864+00:00",
+  "input": {
+    "window_size": 52,
+    "feature_names": [
+      "delay_A",
+      "delay_B",
+      "delay_C"
+    ],
+    "units": "minutes",
+    "step_minutes": 15,
+    "horizon_minutes": 60,
+    "calendar": {
+      "version": 1,
+      "timezone": "UTC-06:00",
+      "horizon_minutes": 60,
+      "holidays": "scenario_us_actual_dates",
+      "features": [
+        "day_1_sin",
+        "day_1_cos",
+        "day_2_sin",
+        "day_2_cos",
+        "day_3_sin",
+        "day_3_cos",
+        "day_4_sin",
+        "day_4_cos",
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun",
+        "weekend",
+        "holiday",
+        "holiday_yesterday",
+        "holiday_tomorrow",
+        "year_sin",
+        "year_cos",
+        "winter",
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "hidden": 48
+    }
+  },
+  "model": {
+    "type": "GRU",
+    "input_size": 3,
+    "hidden_size": 32,
+    "num_layers": 1,
+    "bidirectional": false,
+    "bias": true,
+    "dropout": 0,
+    "batch_first": true,
+    "output_size": 3,
+    "output_activation": "softplus",
+    "calendar_head": "affine_per_direction_v1"
+  },
+  "training": {
+    "seed": 42,
+    "loss": "MSELoss",
+    "optimizer": "Adam",
+    "learning_rate": 0.001,
+    "batch_size": 128,
+    "drop_last": false,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "checkpoint_selection": "minimum_validation_loss_earliest_tie"
+  },
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "provenance_sha256": "b543338a0cecf898225e6fe7db51f542dafc13f41e0f6a4b49c0269b07989444",
+  "versions": {
+    "torch": "2.9.1+cpu",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "matplotlib": "3.10.7"
+  },
+  "code": {
+    "commit": "58810b0bef57f4c209125908dd656c9dcbd10594",
+    "working_tree_dirty": true
+  },
+  "train_examples": 49068,
+  "validation_examples": 10471,
+  "test_used_for_selection": false,
+  "source_sha256": {
+    "pipeline.py": "05e158db40be5ccfa0c96002e74fef32a5f401b33ca833305c5f532f32af2f6e",
+    "model.py": "0c9041a339e5eef08f24864e4d5bd3e4c3f6641d51e9905dc33d8b7085e6cc56",
+    "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e",
+    "ttm/calendar_features.py": "44a5c75438a81e1f8f1487007b8a5be23504c3f97da006d4cc51eef12a326006",
+    "../data-project/prepare_data.py": "ceb8e8affcfd27fd46e0b177f16ff6d29e914ee9b1e803c8a47a0d2a68489cda"
+  },
+  "source_hash_line_endings": "LF",
+  "cpu_threads": 2,
+  "training_device": "cpu",
+  "best_epoch": 9,
+  "validation_mse": 0.020380298210098582,
+  "weights_sha256": "436495e9abbbe8911a5406df18e0bc1c5bf1429bc5739162f7217669d0de0551"
+}

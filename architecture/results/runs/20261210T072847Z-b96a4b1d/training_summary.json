@@ -1,0 +1,12 @@
+{
+  "model_name": "gru",
+  "run_id": "20261210T072847Z-b96a4b1d",
+  "best_epoch": 9,
+  "validation_mse": 0.020380298210098582,
+  "epochs": 14,
+  "seconds": 96.33,
+  "model_directory": "models",
+  "history": "results/runs/20261210T072847Z-b96a4b1d/training_history.json",
+  "learning_curve": "results/runs/20261210T072847Z-b96a4b1d/learning_curve.png",
+  "test_used_for_selection": false
+}

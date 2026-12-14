@@ -4,9 +4,9 @@
 
 | Пара | Среднее абсолютное отличие прогнозов, с | Совпадение выбора |
 |---|---:|---:|
-| GRU и ARIMA | 3,75 | 79,93% |
-| GRU и TTM Full | 2,56 | 86,97% |
-| GRU и TTM Full + Channel-Mixing | 2,75 | 85,71% |
+| GRU и ARIMA | 4,60 | 78,95% |
+| GRU и TTM Full | 2,17 | 86,35% |
+| GRU и TTM Full + Channel-Mixing | 2,35 | 84,47% |
 | ARIMA и TTM Full | 3,96 | 83,50% |
 | ARIMA и TTM Full + Channel-Mixing | 4,26 | 85,52% |
 | Две версии TTM | 1,26 | 93,53% |

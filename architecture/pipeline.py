@@ -21,8 +21,8 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, FullTTM, create_model
-from ttm.calendar_features import CALENDAR, CalendarTTM, calendar_tensor
+from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, create_model
+from ttm.calendar_features import CALENDAR, CalendarForecaster, calendar_tensor
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT.parent / 'data-project'
@@ -47,9 +47,10 @@ def configuration(model_name='gru'):
         raise ValueError(f'Неизвестная модель: {model_name}')
     # Copy nested specifications so callers cannot change the registry.
     config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
-    if model_name in ('ttm_full', 'ttm_mix'):
-        config['input']['calendar'] = CALENDAR
+    if model_name != 'arima':
+        config['input']['calendar'] = json.loads(json.dumps(CALENDAR))
         config['model']['calendar_head'] = 'affine_per_direction_v1'
+    if model_name in ('ttm_full', 'ttm_mix'):
         config['training'].update(trainable='all', batch_size=512, learning_rate=0.0005,
                                   max_epochs=30, early_stopping_patience=5)
     return config
@@ -58,7 +59,7 @@ def configuration(model_name='gru'):
 def create_forecaster(name):
     """Desktop models include the calendar head. Legacy experiments use the bare network."""
     model = create_model(name)
-    return CalendarTTM(model) if isinstance(model, FullTTM) else model
+    return CalendarForecaster(model) if name != 'arima' else model
 
 
 def atomic_json(path, payload):
@@ -196,7 +197,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     x_val, y_val, *val_times = load_split('validation', include_origins=timed)
     started = time.monotonic()
     model = create_forecaster(model_name)
-    device = 'cuda' if timed and torch.cuda.is_available() else 'cpu'
+    device = 'cuda' if model_name in ('ttm_full', 'ttm_mix') and torch.cuda.is_available() else 'cpu'
     model.to(device)
     report(f'Устройство {device}. Обучаемых параметров: {sum(p.numel() for p in model.parameters() if p.requires_grad)}.')
 
@@ -219,6 +220,9 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     best_loss, best_epoch, stale = float('inf'), 0, 0
     history = []
     versions = {name: importlib.metadata.version(name) for name in ('torch', 'numpy', 'pandas', 'matplotlib')}
+    sources = ['pipeline.py', 'model.py', 'config.json', 'ttm/calendar_features.py', '../data-project/prepare_data.py']
+    if model_name in ('ttm_full', 'ttm_mix'):
+        sources.append('ttm/full.py')
     training_metadata = {
         'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
         'input': config['input'], 'model': config['model'], 'training': settings,
@@ -227,8 +231,7 @@ def _train(progress, cancel, output_directory, model_name='gru'):
         'versions': versions, 'code': code_version(), 'train_examples': len(x_train),
         'validation_examples': len(x_val), 'test_used_for_selection': False,
         'source_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-                          for name in ('pipeline.py', 'model.py', 'config.json', 'ttm/full.py',
-                                       'ttm/calendar_features.py', '../data-project/prepare_data.py')},
+                          for name in sources},
         'source_hash_line_endings': 'LF',
         'cpu_threads': 2, 'training_device': device,
     }
@@ -315,9 +318,9 @@ def _train_arima(progress, cancel, output_directory):
 
 
 def forecast_array(model, histories, batch_size=512, *, origins=None):
-    timed = isinstance(model, CalendarTTM)
+    timed = isinstance(model, CalendarForecaster)
     if timed and (origins is None or len(origins) != len(histories)):
-        raise ValueError('Укажите время последнего наблюдения каждого окна TTM.')
+        raise ValueError('Укажите время последнего наблюдения каждого окна нейросети.')
     result = []
     with torch.inference_mode():
         for start in range(0, len(histories), batch_size):

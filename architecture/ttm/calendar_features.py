@@ -41,7 +41,7 @@ def features(origin):
     if isinstance(origin, str):
         origin = datetime.fromisoformat(origin)
     if origin.utcoffset() is None:
-        raise ValueError('Для календаря TTM требуется время со смещением UTC.')
+        raise ValueError('Для календаря требуется время со смещением UTC.')
     target = origin.astimezone(ZONE) + timedelta(minutes=CALENDAR['horizon_minutes'])
     day = target.date()
     phase = math.tau * (target.hour * 60 + target.minute) / 1440
@@ -59,21 +59,21 @@ def calendar_tensor(origins):
     return torch.tensor([features(t) for t in origins], dtype=torch.float32)
 
 
-class CalendarTTM(nn.Module):
-    """A time-dependent multiplier and offset per direction, trained with the TTM."""
+class CalendarForecaster(nn.Module):
+    """A time-dependent multiplier and offset per direction, trained with the backbone."""
     def __init__(self, backbone):
         super().__init__()
         self.backbone = backbone
         width = CALENDAR['hidden']
         self.calendar = nn.Sequential(nn.Linear(len(FEATURES), width), nn.GELU(),
                                       nn.Linear(width, width), nn.GELU(), nn.Linear(width, 6))
-        # Start with exactly the original IBM forecasts for all calendar dates.
+        # Start with exactly the original backbone forecasts for all calendar dates.
         nn.init.zeros_(self.calendar[-1].weight)
         nn.init.zeros_(self.calendar[-1].bias)
 
     def forward(self, history, calendar):
         if calendar.shape != (len(history), len(FEATURES)):
-            raise ValueError('Для каждого окна TTM нужны календарные признаки.')
+            raise ValueError('Для каждого окна нужны календарные признаки.')
         base = self.backbone(history)
         adjustment, offset = self.calendar(calendar).chunk(2, dim=-1)
         return (base * (1 + adjustment.tanh()) + offset).clamp_min(0)

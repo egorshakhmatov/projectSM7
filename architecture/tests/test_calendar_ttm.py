@@ -45,16 +45,27 @@ class CalendarChecks(unittest.TestCase):
             self.assertGreater(fields(t - timedelta(minutes=45))['day_1_sin'], 0)
         self.assertTrue(np.isfinite(features('2024-02-29T22:15:00-06:00')).all())
 
+    def test_calendar_contract_matches_across_neural_models(self):
+        gru = pipeline.configuration('gru')
+        self.assertEqual(len(gru['input']['calendar']['features']), 25)
+        for name in ('ttm_full', 'ttm_mix'):
+            self.assertEqual(gru['input'], pipeline.configuration(name)['input'])
+        self.assertNotIn('calendar', pipeline.configuration('arima')['input'])
+        gru['input']['calendar']['features'].clear()
+        self.assertEqual(len(pipeline.configuration('gru')['input']['calendar']['features']), 25)
+        self.assertEqual(sum(p.numel() for p in pipeline.create_forecaster('gru').parameters()), 7545)
+
     def test_initial_forecast_and_calendar_gradients(self):
         times = ['2025-07-04T08:15:00-06:00', '2025-01-02T18:15:00-06:00']
         x = torch.linspace(.1, .6, 52).reshape(1,52,1).expand(2,52,3)
-        for name in ('ttm_full','ttm_mix'):
+        for name in ('gru','ttm_full','ttm_mix'):
             model = pipeline.create_forecaster(name).eval()
             prediction = model(x, calendar_tensor(times))
             torch.testing.assert_close(prediction, model.backbone(x))
             prediction.sum().backward()
             self.assertGreater(model.calendar[-1].weight.grad.abs().sum().item(), 0)
-            self.assertGreater(model.backbone.head.weight.grad.abs().sum().item(), 0)
+            output = model.backbone.output if name == 'gru' else model.backbone.head
+            self.assertGreater(output.weight.grad.abs().sum().item(), 0)
             with self.assertRaises(ValueError):
                 pipeline.forecast_array(model, x.numpy())
             with self.assertRaises(ValueError):
@@ -67,7 +78,7 @@ class CalendarChecks(unittest.TestCase):
         np.testing.assert_array_equal(history, x[0])
         self.assertEqual(origin.isoformat(), times[0])
         self.assertEqual(len(times), len(y))
-        for name in ('ttm_full', 'ttm_mix'):
+        for name in ('gru', 'ttm_full', 'ttm_mix'):
             model, _ = pipeline.load_model(model_name=name)
             forecasts = pipeline.forecast_array(model, [history]*2, batch_size=1,
                                                 origins=[origin, origin + timedelta(hours=8)])
