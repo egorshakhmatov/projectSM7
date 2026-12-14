@@ -13,7 +13,8 @@ import torch
 import comparison
 import pipeline
 from arima_training import fit_arima
-from model import MODEL_NAMES, create_model
+from model import MODEL_NAMES, create_model, TrafficARIMA
+from forecast_contract import HORIZON
 
 
 class DirectionMetricChecks(unittest.TestCase):
@@ -49,7 +50,7 @@ class ComparisonModelChecks(unittest.TestCase):
             x = torch.rand(4,52,3)
             optimizer = torch.optim.Adam(model.parameters(), lr=.0005)
             before = {k:v.clone() for k,v in model.named_parameters()}
-            for _ in range(2):
+            for _ in range(5):
                 optimizer.zero_grad()
                 model(x).square().mean().backward()
                 optimizer.step()
@@ -66,11 +67,13 @@ class ComparisonModelChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 model(x[:,1:])
 
-    def test_zero_residual_initially_reproduces_ibm(self):
+    def test_new_zero_head_starts_both_ttm_at_local_mean(self):
         x = torch.rand(7,52,3)
         full = create_model('ttm_full').eval()
         mixed = create_model('ttm_mix').eval()
         torch.testing.assert_close(full(x), mixed(x))
+        torch.testing.assert_close(full(x), x.mean(1))
+        self.assertTrue(torch.count_nonzero(full.head.weight)==0)
         torch.testing.assert_close(full(x[:1]), full(x)[:1])
 
     def test_all_new_models_train_without_test_and_roundtrip(self):
@@ -98,17 +101,34 @@ class ComparisonModelChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     pipeline.load_model(directory, 'gru')
 
-    def test_arima_recovers_known_autoregression_and_forecasts_four_steps(self):
+    def test_arima_recovers_known_autoregression_and_forecasts_30_days(self):
         rng = np.random.default_rng(3)
         x = rng.uniform(0,3,(40,52,3))
         for index in range(1,52):
             x[:,index,:] = .2 + .7*x[:,index-1,:]
         target = x[:,-1,:].copy()
-        for _ in range(4):
+        for _ in range(HORIZON):
             target = .2 + .7*target
         model, selection = fit_arima(x,x,target,lambda message: None,None)
         self.assertEqual(len(selection['validation_candidates']),6)
         self.assertTrue(np.allclose(model(torch.tensor(x)).numpy(),target,atol=1e-10))
+
+    def test_arima_companion_matches_recursive_forecast(self):
+        x=torch.linspace(.1,.7,2*52*3,dtype=torch.float64).reshape(2,52,3)
+        for p in (1,2,4):
+            for d in (0,1):
+                model=TrafficARIMA()
+                model.order.copy_(torch.tensor([p,d]))
+                model.coefficients[:,0]=.02
+                model.coefficients[:,1:p+1]=.6/p
+                state=x.diff(dim=1) if d else x.clone()
+                level=x[:,-1,:].clone()
+                for _ in range(57):
+                    following=.02 + (.6/p*state[:,-p:,:]).sum(1)
+                    state=torch.cat((state,following[:,None,:]),1)
+                    level=level+following if d else following
+                with patch('model.HORIZON',57):
+                    torch.testing.assert_close(model(x),level.clamp_min(0),atol=1e-10,rtol=1e-10)
 
     def test_cancelled_arima_does_not_publish(self):
         cancel = threading.Event()

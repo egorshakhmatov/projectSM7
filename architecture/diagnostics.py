@@ -50,7 +50,7 @@ def analyze_comparison(report_path):
                 'mean_extra_delay_seconds': float(np.mean(actual[:,i]-minima)*60)}
             for i,d in enumerate('ABC')},
         'actual_std_seconds': dict(zip('ABC',(actual.std(0)*60).tolist())),
-        'last_value_to_target_correlation': {
+        'seasonal_reference_to_target_correlation': {
             d: float(np.corrcoef(baseline[:,i],actual[:,i])[0,1])
             if baseline[:,i].std()>0 and actual[:,i].std()>0 else None for i,d in enumerate('ABC')},
         'models': {}, 'pairwise': [],

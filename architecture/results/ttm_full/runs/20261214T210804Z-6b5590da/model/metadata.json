@@ -1,0 +1,106 @@
+{
+  "artifact_version": 1,
+  "run_id": "20261214T210804Z-6b5590da",
+  "created_at_utc": "2026-12-14T21:08:04.591904+00:00",
+  "input": {
+    "window_size": 52,
+    "feature_names": [
+      "delay_A",
+      "delay_B",
+      "delay_C"
+    ],
+    "units": "minutes",
+    "step_minutes": 15,
+    "horizon_minutes": 43200,
+    "calendar": {
+      "version": 2,
+      "timezone": "UTC-06:00",
+      "horizon_minutes": 43200,
+      "holidays": "scenario_us_actual_dates",
+      "features": [
+        "day_1_sin",
+        "day_1_cos",
+        "day_2_sin",
+        "day_2_cos",
+        "day_3_sin",
+        "day_3_cos",
+        "day_4_sin",
+        "day_4_cos",
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun",
+        "weekend",
+        "holiday",
+        "holiday_yesterday",
+        "holiday_tomorrow",
+        "year_sin",
+        "year_cos",
+        "winter",
+        "spring",
+        "summer",
+        "autumn"
+      ],
+      "hidden": 48
+    }
+  },
+  "model": {
+    "type": "TinyTimeMixer",
+    "revision": "52-16-ft-r2.1",
+    "frequency_token": 5,
+    "horizon_steps": 2880,
+    "output_size": 3,
+    "output_activation": "clip_nonnegative",
+    "dropout": 0.1,
+    "channel_mixing": false,
+    "trainable": "all",
+    "head_init": "zero_direct_30d",
+    "initial_sha256": "c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa",
+    "calendar_head": "affine_per_direction_v1"
+  },
+  "training": {
+    "seed": 42,
+    "loss": "MSELoss",
+    "optimizer": "Adam",
+    "learning_rate": 0.0005,
+    "batch_size": 512,
+    "drop_last": false,
+    "max_epochs": 30,
+    "early_stopping_patience": 5,
+    "checkpoint_selection": "minimum_validation_loss_earliest_tie",
+    "trainable": "all"
+  },
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "provenance_sha256": "3905448e9bb0dfdccbd4d4adfbb0db2bddef3b8670eb56de40550955592a9141",
+  "versions": {
+    "torch": "2.9.1+cu128",
+    "numpy": "2.3.5",
+    "pandas": "2.3.3",
+    "matplotlib": "3.10.7"
+  },
+  "code": {
+    "commit": "af902b7d7e5b69c84e142eaf91483d7a5ab34c73",
+    "working_tree_dirty": true
+  },
+  "train_examples": 45763,
+  "validation_examples": 7166,
+  "test_used_for_selection": false,
+  "source_sha256": {
+    "pipeline.py": "000c5e000ba6de4ccd9017f26d269c20e0029d63c37cfa1970e4235463215b7e",
+    "model.py": "a04330a99db3716d743ab2ec19bb7fc47d6953901ed26f00f1df19db9c47bcd9",
+    "config.json": "35d5ddff0d86ce917140363dbe27caea6b4609c1ec293269eb979f80bed5164f",
+    "ttm/calendar_features.py": "bfe97b19a15da50bec3eac22df8ba4d09f56f953d175f6ef131aec8fc49ba94f",
+    "forecast_contract.py": "2496a12b256b7a8adddc5815b997230dad95a7615516795ad615f6c241c52f55",
+    "../data-project/prepare_data.py": "4e9381eeb3aa2ff0e6d64feba12e30d41830c773a9fae7f709341d11f3040167",
+    "ttm/full.py": "549923e0139c9cac94339fd7e765a869f36abde3525d0afb8236583f019eb120"
+  },
+  "source_hash_line_endings": "LF",
+  "cpu_threads": 2,
+  "training_device": "cuda",
+  "best_epoch": 7,
+  "validation_mse": 0.04623722583117879,
+  "weights_sha256": "e8c52ebbc1e92d4d8b454c6a4a81b5a470bb65b7340d3daf7f478ab374cecdb7"
+}

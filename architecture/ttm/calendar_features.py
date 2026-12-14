@@ -1,4 +1,4 @@
-"""Known calendar at t + 60 min, derived solely from the last observed timestamp."""
+"""Known calendar at t + 30 days, derived solely from the last observed timestamp."""
 from calendar import isleap
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
@@ -6,6 +6,7 @@ import math
 
 import torch
 from torch import nn
+from forecast_contract import HORIZON_MINUTES
 
 ZONE = timezone(timedelta(hours=-6))
 FEATURES = (
@@ -14,7 +15,7 @@ FEATURES = (
     'weekend', 'holiday', 'holiday_yesterday', 'holiday_tomorrow',
     'year_sin', 'year_cos', 'winter', 'spring', 'summer', 'autumn',
 )
-CALENDAR = dict(version=1, timezone='UTC-06:00', horizon_minutes=60,
+CALENDAR = dict(version=2, timezone='UTC-06:00', horizon_minutes=HORIZON_MINUTES,
                 holidays='scenario_us_actual_dates', features=list(FEATURES), hidden=48)
 
 

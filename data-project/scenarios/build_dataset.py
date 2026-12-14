@@ -6,6 +6,7 @@ import calendar
 import csv
 import hashlib
 import json
+import sys
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -15,6 +16,8 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0,str(ROOT.parent / "architecture"))
+from forecast_contract import WINDOW,HORIZON,MIN_HISTORY,BASELINE_SPEC
 DELAYS = ['delay_A', 'delay_B', 'delay_C']
 FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
 SEED = 20261205
@@ -302,7 +305,8 @@ def build(calibration, output=ROOT):
                   scenario_version=SCENARIO_VERSION,builder_sha256_lf=digest(__file__),
                   csv_sha256_lf=digest(path/'traffic_delays.csv'),calendar_sha256=before,
                   pems_profile_sha256=digest(HERE/"pems/weekly.json"),pems_weight=.30,
-                  window_counts={s:n-55 for s,n in counts.items()},seed=SEED,
+                  window_counts={s:n-MIN_HISTORY-HORIZON+1 for s,n in counts.items()},
+                  window_specification=dict(window=WINDOW,horizon=HORIZON,min_history=MIN_HISTORY,baseline=BASELINE_SPEC),seed=SEED,
                   calibration_sha256=digest(HERE/'calibration.json'),
                   methodology='scenarios/README.md',calendar='Fixed UTC-06:00, US holiday and weekend flags by displayed date')
     (path/'provenance.json').write_text(json.dumps(metadata,indent=2)+'\n',encoding='utf-8')

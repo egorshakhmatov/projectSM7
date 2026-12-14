@@ -1,9 +1,10 @@
-"""One comparison protocol for GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing and persistence."""
+"""One comparison protocol for GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing and Seasonal Naive."""
 from datetime import datetime, timezone
 from pathlib import Path
 import uuid
 
 from model import MODEL_NAMES, MODEL_LABELS
+from forecast_contract import HORIZON, BASELINE_SPEC
 from pipeline import ROOT, atomic_json, evaluate, load_model, train
 
 
@@ -29,6 +30,7 @@ def evaluate_comparison(progress=None, output_directory=None):
     combined = {'comparison_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
                 'model_run_ids': {}, 'groups': {}, 'prediction_files': {},
                 'direction_metric_basis': 'conditioned_on_recommended_direction',
+                'horizon_steps': HORIZON, 'baseline_spec': BASELINE_SPEC,
                 'test_used_for_selection': False}
     for name in MODEL_NAMES:
         report(f'Оценка {MODEL_LABELS[name]} на тех же тестовых окнах…')
@@ -44,7 +46,7 @@ def evaluate_comparison(progress=None, output_directory=None):
                 raise ValueError('Тестовые примеры не совпали между моделями.')
             target[name] = pair[name]
             target['baseline'] = pair['baseline']
-    # Stable column order, persistence always last.
+    # Stable column order, Seasonal Naive always last.
     combined['groups'] = {group: {name: pair[name] for name in (*MODEL_NAMES, 'baseline')}
                           for group, pair in combined['groups'].items()}
     atomic_json(run_directory / 'metrics.json', combined)

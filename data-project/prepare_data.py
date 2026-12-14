@@ -13,14 +13,15 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT.parent / 'architecture'))
+from forecast_contract import WINDOW, HORIZON, MIN_HISTORY, SEASONAL_LOOKBACK, STEP_MINUTES
 FIELDS = ('timestamp', 'is_holiday', 'is_weekend', 'delay_A', 'delay_B', 'delay_C', 'split')
 DELAYS = ('delay_A', 'delay_B', 'delay_C')
 COUNTS = {'train': 49123, 'validation': 10526, 'test': 10527}
-WINDOW, HORIZON = 52, 4
-WINDOW_COUNTS = {name: count - WINDOW - HORIZON + 1 for name, count in COUNTS.items()}
+WINDOW_COUNTS = {name: count - MIN_HISTORY - HORIZON + 1 for name, count in COUNTS.items()}
 PROJECT_TZ = timezone(timedelta(hours=-6))
 START = datetime(2024, 1, 1, tzinfo=timezone.utc)
-STEP = timedelta(minutes=15)
+STEP = timedelta(minutes=STEP_MINUTES)
 
 
 def csv_digest(path: Path) -> str:
@@ -51,14 +52,14 @@ def check_rows(rows: list[dict]) -> None:
 
 
 def valid_origins(rows: list[dict]):
-    """Yield origins after 52 inputs and four future steps in a single split."""
+    """Yield origins with full observed context and 30-day target in a single split."""
     previous = split = None
     length = 0
     for i, row in enumerate(rows):
         stamp = datetime.fromisoformat(row['timestamp']).astimezone(timezone.utc)
         length = length + 1 if split == row['split'] and stamp - previous == STEP else 1
         previous, split = stamp, row['split']
-        if length >= WINDOW + HORIZON:
+        if length >= MIN_HISTORY + HORIZON:
             yield i - HORIZON
 
 
@@ -89,6 +90,21 @@ def load_split(split: str, directory: Path = ROOT, *, include_origins=False):
     if include_origins:
         return *samples, [rows[i]['timestamp'] for i in origins]
     return samples
+
+
+def seasonal_naive(rows, origins):
+    """Return the known observation t+T-p = t-5 days on the same weekday and time."""
+    predictions = []
+    for origin in origins:
+        reference = origin - SEASONAL_LOOKBACK
+        if reference < 0 or origin >= len(rows):
+            raise ValueError('Нет исторического наблюдения для Seasonal Naive.')
+        last = datetime.fromisoformat(rows[origin]['timestamp'])
+        stamp = datetime.fromisoformat(rows[reference]['timestamp'])
+        if rows[reference]['split'] != rows[origin]['split'] or last-stamp != STEP*SEASONAL_LOOKBACK:
+            raise ValueError('Неверная сезонная метка или граница выборки.')
+        predictions.append([float(rows[reference][key]) for key in DELAYS])
+    return predictions
 
 
 def validate(directory: Path = ROOT):
@@ -193,8 +209,8 @@ def audit_external(csv_path: Path, as_of: datetime | None = None) -> dict:
     if not n:
         issue('error', 'EMPTY', 'Нет наблюдений.')
     for split in COUNTS:
-        if splits[split] < WINDOW + HORIZON:
-            issue('error', 'INSUFFICIENT_WINDOW', f'{split}: необходимо не менее {WINDOW + HORIZON} последовательных строк для окна {WINDOW} + горизонт {HORIZON}.')
+        if splits[split] < MIN_HISTORY + HORIZON:
+            issue('error', 'INSUFFICIENT_WINDOW', f'{split}: необходимо не менее {MIN_HISTORY + HORIZON} последовательных строк для общей истории {MIN_HISTORY} + горизонт {HORIZON}.')
         if n and abs(splits[split] / n - {'train': .70, 'validation': .15, 'test': .15}[split]) > .05:
             issue('warning', 'SPLIT_RATIO', f'{split}: доля отклоняется более чем на 5 процентных пунктов от 70/15/15.')
 
@@ -230,7 +246,7 @@ def audit_external(csv_path: Path, as_of: datetime | None = None) -> dict:
     rejected = any(item['level'] == 'error' for item in problems.values())
     if not rejected:
         for split in COUNTS:
-            metrics[split]['candidate_windows_before_provenance'] = max(0, splits[split] - WINDOW - HORIZON + 1)
+            metrics[split]['candidate_windows_before_provenance'] = max(0, splits[split] - MIN_HISTORY - HORIZON + 1)
     return {'status': 'rejected' if rejected else 'manual_review_required', 'rows': n,
             'columns': list(header), 'as_of_utc': cutoff.isoformat(),
             'first_utc': earliest.isoformat() if earliest else None,

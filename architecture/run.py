@@ -159,7 +159,7 @@ def main() -> int:
     evaluation.add_argument('--model', choices=('gru','arima','ttm_full','ttm_mix'), default='gru')
     evaluation.add_argument("--model-directory", type=Path)
     evaluation.add_argument("--output-directory", type=Path)
-    prediction = commands.add_parser("predict", help="прогноз по 52 наблюдениям")
+    prediction = commands.add_parser("predict", help="прогноз через 30 дней по 52 наблюдениям")
     prediction.add_argument('--model', choices=('gru','arima','ttm_full','ttm_mix'), default='gru')
     prediction.add_argument("--history", type=Path)
     prediction.add_argument("--at", help="время t в ISO 8601 со смещением UTC")

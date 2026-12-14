@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261210T071257Z-521f153b",
-  "created_at_utc": "2026-12-10T07:12:57.195909+00:00",
+  "run_id": "20261214T210804Z-6b5590da",
+  "created_at_utc": "2026-12-14T21:08:04.591904+00:00",
   "input": {
     "window_size": 52,
     "feature_names": [
@@ -11,11 +11,11 @@
     ],
     "units": "minutes",
     "step_minutes": 15,
-    "horizon_minutes": 60,
+    "horizon_minutes": 43200,
     "calendar": {
-      "version": 1,
+      "version": 2,
       "timezone": "UTC-06:00",
-      "horizon_minutes": 60,
+      "horizon_minutes": 43200,
       "holidays": "scenario_us_actual_dates",
       "features": [
         "day_1_sin",
@@ -51,12 +51,13 @@
     "type": "TinyTimeMixer",
     "revision": "52-16-ft-r2.1",
     "frequency_token": 5,
-    "horizon_steps": 4,
+    "horizon_steps": 2880,
     "output_size": 3,
     "output_activation": "clip_nonnegative",
     "dropout": 0.1,
     "channel_mixing": false,
     "trainable": "all",
+    "head_init": "zero_direct_30d",
     "initial_sha256": "c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa",
     "calendar_head": "affine_per_direction_v1"
   },
@@ -73,7 +74,7 @@
     "trainable": "all"
   },
   "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
-  "provenance_sha256": "b543338a0cecf898225e6fe7db51f542dafc13f41e0f6a4b49c0269b07989444",
+  "provenance_sha256": "3905448e9bb0dfdccbd4d4adfbb0db2bddef3b8670eb56de40550955592a9141",
   "versions": {
     "torch": "2.9.1+cu128",
     "numpy": "2.3.5",
@@ -81,24 +82,25 @@
     "matplotlib": "3.10.7"
   },
   "code": {
-    "commit": "e6f3dc7b86f8bbba428ad2aa7acd93b9e668d679",
+    "commit": "af902b7d7e5b69c84e142eaf91483d7a5ab34c73",
     "working_tree_dirty": true
   },
-  "train_examples": 49068,
-  "validation_examples": 10471,
+  "train_examples": 45763,
+  "validation_examples": 7166,
   "test_used_for_selection": false,
   "source_sha256": {
-    "pipeline.py": "422308d10ba3d58a731e437a40dff71939f8ab5794a0c8218b423d1a1b21dead",
-    "model.py": "0c9041a339e5eef08f24864e4d5bd3e4c3f6641d51e9905dc33d8b7085e6cc56",
-    "config.json": "f5bc77ad22eb00c5204bf0638d4d6ba2202c541eae0cea9542d909b88fb5532e",
-    "ttm/full.py": "32edd237e27c38c39ad17061e6d903a4ff9e72ed8cd242422835212cf23e85f3",
-    "ttm/calendar_features.py": "6a35a866c37efbc90e713e442df4afe2b7caa26445d6c93bfd0141670ee620f0",
-    "../data-project/prepare_data.py": "ceb8e8affcfd27fd46e0b177f16ff6d29e914ee9b1e803c8a47a0d2a68489cda"
+    "pipeline.py": "000c5e000ba6de4ccd9017f26d269c20e0029d63c37cfa1970e4235463215b7e",
+    "model.py": "a04330a99db3716d743ab2ec19bb7fc47d6953901ed26f00f1df19db9c47bcd9",
+    "config.json": "35d5ddff0d86ce917140363dbe27caea6b4609c1ec293269eb979f80bed5164f",
+    "ttm/calendar_features.py": "bfe97b19a15da50bec3eac22df8ba4d09f56f953d175f6ef131aec8fc49ba94f",
+    "forecast_contract.py": "2496a12b256b7a8adddc5815b997230dad95a7615516795ad615f6c241c52f55",
+    "../data-project/prepare_data.py": "4e9381eeb3aa2ff0e6d64feba12e30d41830c773a9fae7f709341d11f3040167",
+    "ttm/full.py": "549923e0139c9cac94339fd7e765a869f36abde3525d0afb8236583f019eb120"
   },
   "source_hash_line_endings": "LF",
   "cpu_threads": 2,
   "training_device": "cuda",
   "best_epoch": 7,
-  "validation_mse": 0.01861335798082641,
-  "weights_sha256": "4f3e5a3518b9b4d22778cf845c9b66c9f7d5251a7a15afe9e4d4ca14d142e88d"
+  "validation_mse": 0.04623722583117879,
+  "weights_sha256": "e8c52ebbc1e92d4d8b454c6a4a81b5a470bb65b7340d3daf7f478ab374cecdb7"
 }

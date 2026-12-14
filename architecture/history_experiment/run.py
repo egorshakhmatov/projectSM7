@@ -122,6 +122,8 @@ def interval(rows, origins):
 
 
 def main():
+    if HORIZON != 4:
+        raise SystemExit("Исторический эксперимент на 60 минут: используйте версию af902b7.")
     parser = argparse.ArgumentParser(description='Сравнение длительности истории СМ7')
     parser.add_argument('--windows', type=int, nargs='+', default=DEFAULT_WINDOWS)
     parser.add_argument('--max-epochs', type=int, default=30)
