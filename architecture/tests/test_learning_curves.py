@@ -42,7 +42,7 @@ class LearningCurveChecks(unittest.TestCase):
             self.fixture(root)
             curves,errors=load_curves(root)
             self.assertEqual(set(curves),{'gru'})
-            self.assertEqual(set(errors),{'ttm_full','ttm_mix'})
+            self.assertEqual(set(errors),{'ttm_r2_linear','ttm_r2_full','ttm_r3_linear','ttm_r3_full'})
             self.assertEqual(curves['gru'].run_id,'published')
             self.assertEqual(curves['gru'].best_epoch,2)
             self.assertEqual(curves['gru'].stop,'ранняя остановка')
@@ -72,7 +72,7 @@ class LearningCurveChecks(unittest.TestCase):
             self.assertEqual(errors,{})
             for unit in UNITS:
                 fig=learning_curves_figure(curves,errors,unit)
-                self.assertEqual(len(fig.axes),3)
+                self.assertEqual(sum(axis.get_visible() for axis in fig.axes),len(NEURAL_NAMES))
                 for axis,name in zip(fig.axes,NEURAL_NAMES):
                     train,val=loss_values(curves[name],unit)
                     if unit=='RMSE, с':
@@ -111,7 +111,7 @@ class LearningCurveChecks(unittest.TestCase):
                     combo.event_generate('<<ComboboxSelected>>')
                     root.update()
                     figure = redraw.call_args.kwargs['figure']
-                    self.assertTrue(all(axis.get_ylabel()==UNITS[index] for axis in figure.axes))
+                    self.assertTrue(all(axis.get_ylabel()==UNITS[index] for axis in figure.axes if axis.get_visible()))
             self.assertFalse(exceptions)
             notes=[w.cget('text') for w in walk(window) if isinstance(w,ttk.Label)]
             self.assertTrue(any('обновлены после оценки' in n for n in notes))

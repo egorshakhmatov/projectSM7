@@ -44,10 +44,10 @@ class DirectionMatrixChecks(unittest.TestCase):
         self.assertTrue(np.array_equal(matrix_values(a,'canonical')[0].sum(0),matrix_values(b,'canonical')[0].sum(0)))
 
     def test_plot_has_five_matrices_and_requested_axis_labels(self):
-        pair = {name:self.stats for name in ('gru','arima','ttm_full','ttm_mix','baseline')}
+        pair = {name:self.stats for name in ('gru','arima','ttm_r2_linear','ttm_r2_full','ttm_r3_linear','ttm_r3_full','baseline')}
         figure = matrices_figure(pair)
         matrices = [axis for axis in figure.axes if axis.images]
-        self.assertEqual(len(matrices),5)
+        self.assertEqual(len(matrices),7)
         self.assertEqual(matrices[-1].get_title().splitlines()[0], 'Baseline')
         self.assertTrue(all(axis.get_xlabel()=='Фактически лучшее направление' for axis in matrices))
         self.assertTrue(all(axis.get_ylabel()=='Предсказанное направление' for axis in matrices))

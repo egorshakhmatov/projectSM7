@@ -1,13 +1,15 @@
 """Models for three nonnegative delay forecasts, independent of CSV loading."""
 import io
-from ttm.full import FullTTM
+from ttm.long_history import LongHistoryTTM, CHECKPOINTS
 import torch
 from torch import nn
-from forecast_contract import WINDOW, HORIZON
+from forecast_contract import WINDOW, HORIZON, MODEL_WINDOWS
 
-MODEL_NAMES = ('gru', 'arima', 'ttm_full', 'ttm_mix')
+MODEL_NAMES = tuple(MODEL_WINDOWS)
+TTM_NAMES = tuple(name for name in MODEL_NAMES if name.startswith('ttm_'))
 MODEL_LABELS = {name: name.upper() for name in MODEL_NAMES}
-MODEL_LABELS.update(ttm_full='TTM Full', ttm_mix='TTM Full + Channel-Mixing')
+MODEL_LABELS.update(ttm_r2_linear='TTM-A R2 Linear', ttm_r2_full='TTM-A R2 Full',
+                    ttm_r3_linear='TTM R3 Linear', ttm_r3_full='TTM R3 Full')
 MODEL_LABELS['baseline'] = 'Baseline'
 MODEL_SPECS = {
     'gru': dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
@@ -20,12 +22,17 @@ MODEL_SPECS = {
 }
 
 
-for name in ('ttm_full', 'ttm_mix'):
-    MODEL_SPECS[name] = dict(type='TinyTimeMixer', revision='52-16-ft-r2.1', frequency_token=5,
-                             horizon_steps=HORIZON, output_size=3, output_activation='clip_nonnegative',
-                             dropout=0.1, channel_mixing=name == 'ttm_mix', trainable='all',
-                             head_init='zero_direct_30d',
-                             initial_sha256='c003261c7a9d9cda5a21ec45f6267bd0f3c2e0357e46ef5bb9713159696df1aa')
+for name in TTM_NAMES:
+    key = 'r2_1536' if '_r2_' in name else 'r3_3072'
+    checkpoint = CHECKPOINTS[key]
+    MODEL_SPECS[name] = dict(type='TinyTimeMixer', checkpoint_key=key,
+                            repository=checkpoint['repository'], revision=checkpoint['revision'],
+                            commit=checkpoint['commit'], context_length=MODEL_WINDOWS[name],
+                            initial_sha256=checkpoint['sha256']['model.safetensors'],
+                            horizon_steps=HORIZON, output_size=3, output_activation='clip_nonnegative',
+                            trainable='linear_head' if name.endswith('_linear') else 'all_used_layers',
+                            head_init='zero_direct_30d', native_forecast_heads='excluded',
+                            implementation='granite-tsfm-0.3.12-vendored')
 
 
 def check_history(history):
@@ -86,9 +93,9 @@ class TrafficARIMA(nn.Module):
         return final[:, :, p if d else 0].clamp_min(0)
 
 
-def create_model(name='gru'):
-    if name in ('ttm_full', 'ttm_mix'):
-        return FullTTM(MODEL_SPECS[name])
+def create_model(name='gru', *, pretrained=True):
+    if name in TTM_NAMES:
+        return LongHistoryTTM(MODEL_SPECS[name], pretrained=pretrained)
     factories = dict(gru=TrafficGRU, arima=TrafficARIMA)
     if name not in factories:
         raise ValueError(f'Неизвестная модель: {name}')

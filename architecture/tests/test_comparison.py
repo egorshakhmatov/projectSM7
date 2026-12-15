@@ -13,7 +13,8 @@ import torch
 import comparison
 import pipeline
 from arima_training import fit_arima
-from model import MODEL_NAMES, create_model, TrafficARIMA
+from model import MODEL_NAMES, TTM_NAMES, create_model, TrafficARIMA
+from forecast_contract import MODEL_WINDOWS
 from forecast_contract import HORIZON
 
 
@@ -33,71 +34,73 @@ class DirectionMetricChecks(unittest.TestCase):
 
 class ComparisonModelChecks(unittest.TestCase):
     def test_neural_shapes_gradients_and_nonnegative_outputs(self):
-        for name in ('gru','ttm_full','ttm_mix'):
+        torch.set_num_threads(2)
+        for name in ('gru', *TTM_NAMES):
             with self.subTest(model=name):
                 model = create_model(name)
-                x = torch.rand(3,52,3)
-                loss = model(x).square().mean()
-                loss.backward()
-                self.assertEqual(tuple(model(x[:1]).shape), (1,3))
-                self.assertTrue(torch.all(model(x) >= 0))
-                self.assertTrue(any(parameter.grad is not None and parameter.grad.abs().sum() > 0 for parameter in model.parameters()))
+                x = torch.rand(1, MODEL_WINDOWS[name], 3)
+                predictions = model(x)
+                predictions.square().mean().backward()
+                self.assertEqual(tuple(predictions.shape), (1, 3))
+                self.assertTrue(torch.all(predictions >= 0))
+                self.assertTrue(any(p.grad is not None and p.grad.abs().sum() > 0 for p in model.parameters()))
+                with self.assertRaises(ValueError):
+                    model(x[:, 1:])
 
-    def test_both_ttm_variants_update_all_stages(self):
-        for name, count in [('ttm_full', 67561), ('ttm_mix', 68001)]:
-            model = create_model(name)
-            self.assertEqual(sum(p.numel() for p in model.parameters() if p.requires_grad), count)
-            x = torch.rand(4,52,3)
-            optimizer = torch.optim.Adam(model.parameters(), lr=.0005)
-            before = {k:v.clone() for k,v in model.named_parameters()}
-            for _ in range(5):
-                optimizer.zero_grad()
-                model(x).square().mean().backward()
-                optimizer.step()
-            for k, v in model.named_parameters():
-                self.assertFalse(torch.equal(before[k], v), k)
-            model.eval()
-            changed = x.clone()
-            changed[:,0,0] += 2
-            self.assertFalse(torch.equal(model(x), model(changed)))
-            if name == 'ttm_full':
-                torch.testing.assert_close(model(x)[:,1:], model(changed)[:,1:])
-            else:
-                self.assertFalse(torch.equal(model(x)[:,1:], model(changed)[:,1:]))
-            with self.assertRaises(ValueError):
-                model(x[:,1:])
+    def test_linear_freezes_ibm_and_full_updates_ibm(self):
+        for name in TTM_NAMES:
+            with self.subTest(model=name):
+                model = create_model(name)
+                x = torch.rand(1, MODEL_WINDOWS[name], 3)
+                before = next(model.encoder.parameters()).detach().clone()
+                optimizer = torch.optim.Adam((p for p in model.parameters() if p.requires_grad), lr=.0001)
+                for _ in range(2):
+                    optimizer.zero_grad()
+                    model(x).square().mean().backward()
+                    optimizer.step()
+                after = next(model.encoder.parameters()).detach()
+                linear = name.endswith('_linear')
+                self.assertEqual(torch.equal(before, after), linear)
+                self.assertEqual(all(not p.requires_grad for p in model.encoder.parameters()), linear)
+                self.assertEqual(all(not p.requires_grad for p in model.decoder.parameters()), linear)
+                self.assertGreater(torch.count_nonzero(model.head.weight).item(), 0)
+                model.train()
+                self.assertEqual(model.encoder.training, not linear)
 
-    def test_new_zero_head_starts_both_ttm_at_local_mean(self):
-        x = torch.rand(7,52,3)
-        full = create_model('ttm_full').eval()
-        mixed = create_model('ttm_mix').eval()
-        torch.testing.assert_close(full(x), mixed(x))
-        torch.testing.assert_close(full(x), x.mean(1))
-        self.assertTrue(torch.count_nonzero(full.head.weight)==0)
-        torch.testing.assert_close(full(x[:1]), full(x)[:1])
+    def test_zero_head_starts_at_mean_and_frozen_encoding_matches(self):
+        for name in TTM_NAMES:
+            with self.subTest(model=name):
+                x = torch.rand(1, MODEL_WINDOWS[name], 3)
+                model = create_model(name).eval()
+                with torch.no_grad():
+                    torch.testing.assert_close(model(x), x.mean(1))
+                    model.head.weight.normal_(std=.001)
+                    direct = model(x)
+                    encoded = model.forecast_encoded(model.encode(x))
+                    torch.testing.assert_close(direct, encoded)
 
     def test_all_new_models_train_without_test_and_roundtrip(self):
-        generator = np.random.default_rng(4)
-        x = generator.uniform(.1,1,(12,52,3)).tolist()
-        y = generator.uniform(.1,1,(12,3)).tolist()
-        tiny = (x,y)
         original_configuration = pipeline.configuration
         def config(name='gru'):
             result = original_configuration(name)
             result['training']['max_epochs'] = 1
             return result
-        for name in ('arima','ttm_full','ttm_mix'):
+        for name in ('arima', *TTM_NAMES):
+            count = 12 if name == 'arima' else 2
+            x = np.random.default_rng(4).uniform(.1, 1, (count, MODEL_WINDOWS[name], 3))
+            y = [[.2, .3, .4]]*count
+            times = ['2025-01-01T10:00:00-06:00']*count
+            samples = (x, y) if name == 'arima' else (x, y, times)
             with self.subTest(model=name), tempfile.TemporaryDirectory() as directory:
-                times = ['2025-01-01T10:00:00-06:00'] * len(x)
-                samples = tiny if name == 'arima' else (*tiny, times)
-                with patch.object(pipeline,'configuration',side_effect=config), patch.object(pipeline,'load_split',return_value=samples) as loader:
+                with patch.object(pipeline, 'configuration', side_effect=config), patch.object(pipeline, 'load_split', return_value=samples) as loader:
                     summary = pipeline.train(output_directory=directory, model_name=name)
-                self.assertEqual([call.args[0] for call in loader.call_args_list], ['train','validation'])
+                self.assertEqual([call.args[0] for call in loader.call_args_list], ['train', 'validation'])
                 self.assertFalse(summary['test_used_for_selection'])
-                first, _ = pipeline.load_model(directory, name)
-                second, _ = pipeline.load_model(directory, name)
-                self.assertTrue(np.array_equal(pipeline.forecast_array(first,x,origins=times),
-                                               pipeline.forecast_array(second,x,origins=times)))
+                # Saved weights restore without fetching IBM initial weights.
+                with patch('ttm.long_history.checkpoint_file', side_effect=AssertionError('offline load tried downloading')):
+                    first, _ = pipeline.load_model(directory, name)
+                    second, _ = pipeline.load_model(directory, name)
+                np.testing.assert_array_equal(pipeline.forecast_array(first, x, origins=times), pipeline.forecast_array(second, x, origins=times))
                 with self.assertRaises(ValueError):
                     pipeline.load_model(directory, 'gru')
 
@@ -163,7 +166,7 @@ class ComparisonProtocolChecks(unittest.TestCase):
 
     def test_inconsistent_baseline_preserves_previous_comparison(self):
         wrong = pipeline.metrics([[1,2,3]],[[3,2,1]])
-        with tempfile.TemporaryDirectory() as folder, patch.object(comparison,'load_model'), patch.object(comparison,'evaluate',side_effect=lambda **kw:self.report(kw['model_name'],wrong if kw['model_name']=='ttm_full' else None)):
+        with tempfile.TemporaryDirectory() as folder, patch.object(comparison,'load_model'), patch.object(comparison,'evaluate',side_effect=lambda **kw:self.report(kw['model_name'],wrong if kw['model_name']=='ttm_r2_full' else None)):
             saved = Path(folder)/'metrics.json'
             saved.write_text('previous',encoding='utf-8')
             with self.assertRaises(ValueError):

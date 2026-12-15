@@ -1,0 +1,17 @@
+{
+  "forecast_origin": "2025-10-15T02:00:00-06:00",
+  "target_time": "2025-11-14T02:00:00-06:00",
+  "predicted_delays_minutes": [
+    0.14742818474769592,
+    0.2104746401309967,
+    0.1658007949590683
+  ],
+  "predicted_delays_seconds": [
+    8.845691084861755,
+    12.628478407859802,
+    9.948047697544098
+  ],
+  "selected_light": "A",
+  "model_run_id": "20261215T090412Z-c2609dc2",
+  "model_name": "ttm_r2_linear"
+}

@@ -1,8 +1,8 @@
 {
   "model_name": "arima",
-  "run_id": "20261214T210802Z-8d1f02c9",
+  "run_id": "20261215T090401Z-d9416edd",
   "selected_order": [
-    1,
+    2,
     0,
     0
   ],
@@ -13,7 +13,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07112564670082122
+      "validation_mse": 0.07533098656803126
     },
     {
       "order": [
@@ -21,7 +21,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07112767548067876
+      "validation_mse": 0.07533061683791335
     },
     {
       "order": [
@@ -29,7 +29,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07113173481785959
+      "validation_mse": 0.07533063270500294
     },
     {
       "order": [
@@ -37,7 +37,7 @@
         1,
         0
       ],
-      "validation_mse": 0.0806940267941565
+      "validation_mse": 0.08273018364093072
     },
     {
       "order": [
@@ -45,7 +45,7 @@
         1,
         0
       ],
-      "validation_mse": 0.08061535577148359
+      "validation_mse": 0.08270481586807536
     },
     {
       "order": [
@@ -53,14 +53,14 @@
         1,
         0
       ],
-      "validation_mse": 0.08045029962753095
+      "validation_mse": 0.08266725468568019
     }
   ],
-  "validation_mse": 0.07112564670082122,
+  "validation_mse": 0.07533061683791335,
   "epochs": 0,
   "best_epoch": null,
-  "seconds": 1.88,
-  "model_directory": "models/arima",
+  "seconds": 1.67,
+  "model_directory": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\models\\arima",
   "learning_curve": null,
   "test_used_for_selection": false
 }

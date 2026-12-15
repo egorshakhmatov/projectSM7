@@ -49,7 +49,7 @@ def check_environment(check_pip=False):
             except metadata.PackageNotFoundError:
                 errors.append(f"Не установлен {name}.")
     if not errors:
-        for module in ("torch", "numpy", "pandas", "matplotlib", "tkinter"):
+        for module in ("torch", "numpy", "pandas", "matplotlib", "tkinter", "transformers", "safetensors"):
             try:
                 import_module(module)
             except Exception as error:

@@ -79,14 +79,21 @@ def load_data(directory: Path = ROOT):
     return rows
 
 
-def load_split(split: str, directory: Path = ROOT, *, include_origins=False):
+def load_split(split: str, directory: Path = ROOT, *, include_origins=False, window_size=WINDOW):
     """Optionally return the last known timestamp for each X, alongside X and y."""
     if split not in COUNTS:
         raise ValueError(f'Unknown split: {split}')
     rows = load_data(directory)
     delays = [[float(row[key]) for key in DELAYS] for row in rows]
     origins = [i for i in valid_origins(rows) if rows[i]['split'] == split]
-    samples = [delays[i-WINDOW+1:i+1] for i in origins], [delays[i+HORIZON] for i in origins]
+    if not isinstance(window_size, int) or not 1 <= window_size <= MIN_HISTORY:
+        raise ValueError('Недопустимый размер истории.')
+    if window_size == WINDOW:
+        histories = [delays[i-WINDOW+1:i+1] for i in origins]
+    else:
+        from history_windows import HistoryWindows
+        histories = HistoryWindows(delays, origins, window_size)
+    samples = histories, [delays[i+HORIZON] for i in origins]
     if include_origins:
         return *samples, [rows[i]['timestamp'] for i in origins]
     return samples

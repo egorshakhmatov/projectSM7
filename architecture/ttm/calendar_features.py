@@ -62,19 +62,29 @@ def calendar_tensor(origins):
 
 class CalendarForecaster(nn.Module):
     """A time-dependent multiplier and offset per direction, trained with the backbone."""
-    def __init__(self, backbone):
+    def __init__(self, backbone, *, linear=False):
         super().__init__()
         self.backbone = backbone
+        self.linear = linear
         width = CALENDAR['hidden']
         self.calendar = nn.Sequential(nn.Linear(len(FEATURES), width), nn.GELU(),
                                       nn.Linear(width, width), nn.GELU(), nn.Linear(width, 6))
+        if linear:
+            self.calendar = nn.Sequential(nn.Linear(len(FEATURES), 3))
         # Start with exactly the original backbone forecasts for all calendar dates.
         nn.init.zeros_(self.calendar[-1].weight)
         nn.init.zeros_(self.calendar[-1].bias)
 
     def forward(self, history, calendar):
-        if calendar.shape != (len(history), len(FEATURES)):
+        return self.adjust(self.backbone(history), calendar)
+
+    def forward_encoded(self, encoded, calendar):
+        return self.adjust(self.backbone.forecast_encoded(encoded), calendar)
+
+    def adjust(self, base, calendar):
+        if calendar.shape != (len(base), len(FEATURES)):
             raise ValueError('Для каждого окна нужны календарные признаки.')
-        base = self.backbone(history)
+        if self.linear:
+            return (base + self.calendar(calendar)).clamp_min(0)
         adjustment, offset = self.calendar(calendar).chunk(2, dim=-1)
         return (base * (1 + adjustment.tanh()) + offset).clamp_min(0)

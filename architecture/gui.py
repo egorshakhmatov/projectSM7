@@ -11,6 +11,7 @@ import traceback
 
 from run import ROOT
 from model import MODEL_NAMES, MODEL_LABELS
+from forecast_contract import MODEL_WINDOWS
 
 
 USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
@@ -23,21 +24,21 @@ USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
 
 3. Подготовьте модель
 Готовые модели уже входят в проект — можно сразу перейти к шагу 4 или 5.
-GRU и обе TTM учитывают время суток, день недели, выходные, праздники США и сезон на момент прогноза. Программа вычисляет их по последней известной дате в UTC−06:00. Дополнительные столбцы и будущие строки не нужны.
-В списке «Модель» выберите GRU, ARIMA, TTM Full или TTM Full + Channel-Mixing для обучения и прогноза. Кнопка «Обучить модель» обучает выбранную; «Обучить все модели» — все четыре по очереди. Тест при обучении не используется.
-Обе TTM начинают с весов IBM и обучают все слои, участвующие в прогнозе через 30 дней. TTM Full работает с каждой дорогой отдельно. TTM Full + Channel-Mixing учитывает влияние соседних направлений. Лучшие веса сохраняются в models/ttm_full и models/ttm_mix. Повторять обучение перед прогнозом не нужно.
+GRU и четыре TTM учитывают время суток, день недели, выходные, праздники США и сезон на момент прогноза. Программа вычисляет их по последней известной дате в UTC−06:00. Дополнительные столбцы и будущие строки не нужны.
+В списке «Модель» выберите GRU, ARIMA, TTM-A R2 Linear/Full или TTM R3 Linear/Full. «Обучить модель» обучает выбранную; «Обучить все модели» — все шесть по очереди. Тест при обучении не используется.
+TTM-A R2 получает 1536 наблюдений (около 16 дней), TTM R3 — 3072 (около 32 дней). Все TTM начинают с весов IBM. Linear обучает новый линейный выход и линейную календарную поправку, сохраняя остальную сеть. Full дообучает всю используемую сеть. Первое обучение скачивает начальные веса, сохранённые обученные модели работают без сети. Веса хранятся в models/ttm_r2_linear, ttm_r2_full, ttm_r3_linear, ttm_r3_full.
 Новая модель заменяет сохранённую после успешного обучения. Остановка прерывает текущую модель: её прежняя версия остаётся. При обучении всех уже завершённые модели сохраняются.
 
 4. Посмотрите качество
-Нажмите «Оценить качество на тесте». Таблица сравнит сразу GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline на одинаковых примерах. Нужны все четыре обученные модели: если какой-то нет, нажмите «Обучить все модели».
+Нажмите «Оценить качество на тесте». Таблица сравнит GRU, ARIMA, четыре TTM и Baseline на одинаковых моментах прогноза. Нужны все шесть обученных моделей: если какой-то нет, нажмите «Обучить все модели».
 Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
-Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с матрицами GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
-Рядом нажмите «Кривые обучения», чтобы посмотреть ошибки train и validation по эпохам трёх нейросетей и сохранённую лучшую эпоху. Оценка на test для этого не нужна.
+Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с семью матрицами. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
+Рядом нажмите «Кривые обучения», чтобы посмотреть ошибки train и validation по эпохам пяти нейросетей и сохранённую лучшую эпоху. Оценка на test для этого не нужна.
 
 5. Получите прогноз
 Выберите модель в главном окне, нажмите «Прогноз через 30 дней» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
-В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и минимум 52 последовательных наблюдения с шагом 15 минут. Задержки задаются в минутах.
-Оставьте поле «Время t» пустым, чтобы использовать последние 52 строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00-06:00.
+В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и последовательные наблюдения с шагом 15 минут. Для GRU/ARIMA нужны 52 строки, для TTM-A R2 — 1536, для TTM R3 — 3072. Задержки задаются в минутах. Короткая история отклоняется, нулевые строки не добавляются.
+Оставьте поле «Время t» пустым, чтобы использовать последние строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00-06:00.
 Нажмите «Получить прогноз»: программа покажет задержки A, B и C через 30 дней и направление с наименьшей прогнозируемой задержкой.
 
 ГДЕ СМОТРЕТЬ РЕЗУЛЬТАТЫ
@@ -91,7 +92,7 @@ class Application:
         frame = ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='СМ7 · Прогноз задержек',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(frame,text='52 наблюдения → GRU / ARIMA / TTM Full / TTM Full + Channel-Mixing → три задержки через 30 дней').pack(anchor='w',pady=(6,12))
+        ttk.Label(frame,text='GRU / ARIMA · TTM-A R2 (1536) · TTM R3 (3072) → три задержки через 30 дней').pack(anchor='w',pady=(6,12))
         self.notice = tk.StringVar(value='Выберите действие. Среда подготовлена автоматически.')
         ttk.Label(frame,textvariable=self.notice,wraplength=1000).pack(anchor='w',pady=(0,12))
         selector_row = ttk.Frame(frame)
@@ -205,13 +206,13 @@ class Application:
                 lines.append(f'{MODEL_LABELS[name]}: MSE validation {result["validation_mse"]:.6f} мин²; {result["seconds"]:.1f} с')
             lines.append('\nНажмите «Оценить качество на тесте» для общей таблицы сравнения.')
             return '\n'.join(lines)
-        self.run_job('Последовательное обучение GRU, ARIMA и обеих TTM…',operation,training=True)
+        self.run_job('Последовательное обучение GRU, ARIMA и четырёх TTM…',operation,training=True)
 
     def start_evaluation(self):
         def operation(progress):
             from comparison import evaluate_comparison
             return evaluate_comparison(progress=progress)
-        self.run_job('Сравнение GRU, ARIMA, TTM Full, TTM Full + Channel-Mixing и Baseline…',operation,on_success=self.show_evaluation)
+        self.run_job('Сравнение GRU, ARIMA, четырёх TTM и Baseline…',operation,on_success=self.show_evaluation)
 
     def build_metrics_tab(self):
         self.metrics_notice = tk.StringVar(value='Нажмите «Оценить качество на тесте», чтобы рассчитать показатели.')
@@ -230,7 +231,9 @@ class Application:
         panes.add(help_frame,weight=1)
         columns = ('metric',*MODEL_NAMES,'baseline')
         self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=8)
-        for column,label,width in zip(columns,('Показатель',*(MODEL_LABELS[name] for name in (*MODEL_NAMES, 'baseline'))),(320,85,85,105,230,165)):
+        for column in columns:
+            label = 'Показатель' if column == 'metric' else MODEL_LABELS[column]
+            width = 320 if column == 'metric' else 160 if column.startswith('ttm_') else 105
             self.metrics_table.heading(column,text=label)
             self.metrics_table.column(column,width=width,minwidth=width,stretch=column=='metric',anchor='w' if column=='metric' else 'center')
         self.metrics_table.grid(row=0,column=0,sticky='nsew')
@@ -270,7 +273,7 @@ class Application:
         self.metrics_table.configure(columns=('metric',*names),displaycolumns='#all')
         for name in ('metric',*names):
             self.metrics_table.heading(name,text='Показатель' if name=='metric' else MODEL_LABELS[name])
-            width = {'metric':320,'baseline':165,'ttm_mix':230,'ttm_full':105}.get(name,85)
+            width = 320 if name == 'metric' else 160 if name.startswith('ttm_') else 105
             self.metrics_table.column(name,width=width,minwidth=width,stretch=name=='metric',anchor='w' if name=='metric' else 'center')
         self.metrics_table.delete(*self.metrics_table.get_children())
         for values in evaluation_rows(self.evaluation_result['groups'][group]):
@@ -311,7 +314,7 @@ class Application:
         ttk.Button(row,text='Выбрать файл',command=browse).pack(side='right')
         ttk.Label(frame,text='Время t: ISO 8601 со смещением UTC; пусто — последняя строка истории').pack(anchor='w',pady=(10,4))
         ttk.Entry(frame,textvariable=at).pack(fill='x')
-        ttk.Label(frame,text='Пример: 2025-12-01T12:00:00-06:00. Нужны 52 строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
+        ttk.Label(frame,text=f'Пример: 2025-12-01T12:00:00-06:00. Нужны {MODEL_WINDOWS[model_name]} строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
         def submit():
             history_file=Path(path.get())
             origin=at.get().strip() or None
