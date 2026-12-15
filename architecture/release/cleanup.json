@@ -1,0 +1,20 @@
+{
+  "working_tests": {
+    "count": 106,
+    "passed": true,
+    "seconds": 69.623
+  },
+  "clean_tree_tests": {
+    "count": 106,
+    "passed": true,
+    "seconds": 92.161,
+    "tree": "2ade1a3483ed9c5cc6ead0a74ac2b8594946bab1"
+  },
+  "root_launcher_prepare_only": true,
+  "checked_document_links": 63,
+  "data_and_active_weights_unchanged": true,
+  "archive_directory": "../projectSM7-archive-2026-12-15",
+  "old_tracked_files": 387,
+  "old_tracked_mib": 141.8,
+  "curated_tracked_mib": 43.6
+}

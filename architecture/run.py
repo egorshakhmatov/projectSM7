@@ -1,4 +1,4 @@
-"""Entry point for SM7: architecture, GRU verification and data preparation."""
+"""Desktop entry point and explicit training, evaluation and diagnostics commands."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ def show_status(as_json: bool = False) -> int:
     if as_json:
         print(json.dumps(status, ensure_ascii=False, indent=2))
         return 0
-    print("СМ7 — архитектура и подготовка данных")
+    print("СМ7 — прогноз задержек через 30 дней")
     print(f"Python: {status['python_version']}")
     print("Версия по ТЗ: " + ("совпадает" if status["python_matches_spec"] else "нужна 3.12"))
     print("Выбранная модель: GRU, один слой, 32 скрытых признака, 3 числовых прогноза.")
@@ -106,33 +106,6 @@ def run_data_command(argv: list[str]) -> int:
             summary[split] = {"X_shape": [len(X), 52, 3], "y_shape": [len(y), 3], "windows": len(X)}
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
-
-
-def menu() -> int:
-    if not sys.stdin.isatty():
-        return show_status()
-    while True:
-        print("\nСМ7 — архитектура проекта и подготовка данных")
-        print("1. Открыть схему архитектуры")
-        print("2. Прочитать, почему выбрана GRU")
-        print("3. Посмотреть состояние проекта")
-        print("4. Подготовить выборки")
-        print("5. Проверить двухлетний CSV")
-        print("0. Выход")
-        try:
-            choice = input("Выберите пункт: ").strip()
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
-        if choice == "0":
-            return 0
-        action = {"1": show_architecture, "2": show_model, "3": show_status,
-                  "4": lambda: run_data_command(["prepare"]),
-                  "5": lambda: run_data_command(["validate"])}.get(choice)
-        if action:
-            action()
-        else:
-            print("Введите 0, 1, 2, 3, 4 или 5.")
 
 
 def main() -> int:
@@ -207,7 +180,9 @@ def main() -> int:
         return show_status(args.json)
     if args.command in actions:
         return actions[args.command]()
-    return menu()
+    from gui import main as open_gui
+    open_gui()
+    return 0
 
 
 if __name__ == "__main__":

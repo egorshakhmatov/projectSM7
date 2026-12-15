@@ -1,0 +1,59 @@
+{
+  "protected": {
+    "checked": 24,
+    "data_and_weights_unchanged": true,
+    "permitted_eol_differences": []
+  },
+  "models": {
+    "gru": {
+      "run_id": "20261215T110413Z-6b16d951",
+      "test_examples": 6112,
+      "correct_choice_rate": 0.6603403141361257,
+      "mean_mae_seconds": 5.763984782517893,
+      "max_prediction_difference_minutes": 0.0,
+      "cpu_forecast_matches_example": true,
+      "all_route_choices_unchanged": true
+    },
+    "arima": {
+      "run_id": "20261215T110505Z-6de851a1",
+      "test_examples": 6112,
+      "correct_choice_rate": 0.35945680628272253,
+      "mean_mae_seconds": 12.190459527468104,
+      "max_prediction_difference_minutes": 0.0,
+      "cpu_forecast_matches_example": true,
+      "all_route_choices_unchanged": true
+    },
+    "ttm_r2_linear": {
+      "run_id": "20261215T110517Z-c391df03",
+      "test_examples": 6112,
+      "correct_choice_rate": 0.631380890052356,
+      "mean_mae_seconds": 6.657664222531043,
+      "max_prediction_difference_minutes": 4.3213367462158203e-07,
+      "cpu_forecast_matches_example": true,
+      "all_route_choices_unchanged": true
+    },
+    "ttm_r2_full": {
+      "run_id": "20261215T170147Z-full-raw-views",
+      "test_examples": 6112,
+      "correct_choice_rate": 0.6734293193717278,
+      "mean_mae_seconds": 6.038910607275656,
+      "max_prediction_difference_minutes": 3.5762786865234375e-06,
+      "cpu_forecast_matches_example": true,
+      "all_route_choices_unchanged": true
+    }
+  },
+  "full_inference_benchmark": {
+    "device": "cpu",
+    "batch": 128,
+    "repeats": 10,
+    "before_median_ms": 815.8198999881279,
+    "after_median_ms": 408.18990001571365,
+    "speedup": 1.9986283344020077,
+    "max_prediction_difference_minutes": 0.0
+  },
+  "actual_tk_table": true,
+  "active_neural_curves": 3,
+  "five_direction_matrices": true,
+  "checked_document_links": 62,
+  "training_executed": false
+}

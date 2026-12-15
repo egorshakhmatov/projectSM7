@@ -17,8 +17,8 @@ def expand_calendar(calendar):
 class RawViewsTTM(LongHistoryTTM):
     """Two identical raw views, shared IBM weights, two readouts. No EMA or padding.
 
-    Keep the two-view batch even at inference to reproduce the measured identity
-    experiment. During training each view gets its own native dropout sample.
+    Training uses independent dropout for both views. At inference dropout is
+    disabled: reuse the same encoded history instead of calculating it twice.
     """
     def __init__(self,spec,*,pretrained=True):
         super().__init__(spec,pretrained=pretrained)
@@ -26,8 +26,11 @@ class RawViewsTTM(LongHistoryTTM):
         nn.init.zeros_(self.aux_head.weight);nn.init.zeros_(self.aux_head.bias)
 
     def encode(self,history):
-        encoded=super().encode(torch.cat((history,history),dim=0))
-        raw,second=encoded.chunk(2,dim=0)
+        if self.training:
+            encoded=super().encode(torch.cat((history,history),dim=0))
+            raw,second=encoded.chunk(2,dim=0)
+        else:
+            raw=second=super().encode(history)
         return torch.cat((raw,second),dim=-1)
 
     def forecast_encoded(self,encoded):

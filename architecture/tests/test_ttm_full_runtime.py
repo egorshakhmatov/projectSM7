@@ -12,24 +12,34 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import pipeline as p
 from learning_curves import load_curve,learning_curves_figure
 from ttm.calendar_features import calendar_tensor
-from ttm_full_runtime.model import convert_state
+from ttm_full_runtime.model import expand_calendar
+from ttm.long_history import LongHistoryTTM
 from ttm_full_runtime.training import initial_model,train_full
 from ttm_full_runtime.rules import SELECTION
 
 
 class RuntimeChecks(unittest.TestCase):
     def test_raw_model_matches_measured_two_raw_views(self):
-        from filter_experiment.experiment import structure
         torch.set_num_threads(2);torch.manual_seed(7)
-        old=structure('ttm_r2_full','duplicate').eval()
-        with torch.no_grad():
-            old.backbone.smooth_head.weight.normal_(std=.0001)
         new=p.create_forecaster('ttm_r2_full',pretrained=False).eval()
-        new.load_state_dict(convert_state(old.state_dict()),strict=True)
+        with torch.no_grad():
+            new.backbone.aux_head.weight.normal_(std=.0001)
         x=torch.rand(2,1536,3);c=calendar_tensor(['2025-01-01T08:00:00-06:00']*2)
         with torch.inference_mode():
-            a,b=old(torch.cat((x,x),dim=-1),c),new(x,c)
-        torch.testing.assert_close(a,b,rtol=0,atol=0)
+            # Independent reference: explicitly encode the old 2B raw/raw batch.
+            encoded=LongHistoryTTM.encode(new.backbone,torch.cat((x,x),dim=0))
+            raw,second=encoded.chunk(2,dim=0)
+            base=LongHistoryTTM.forecast_encoded(new.backbone,raw)
+            reference=(base+new.backbone.aux_head(second).squeeze(-1)).clamp_min(0)
+            reference=(reference+new.calendar(expand_calendar(c))).clamp_min(0)
+            with patch.object(new.backbone.encoder,'forward',wraps=new.backbone.encoder.forward) as encode:
+                result=new(x,c)
+            self.assertEqual(encode.call_args.args[0].shape[0],len(x))
+        torch.testing.assert_close(result,reference,rtol=1e-6,atol=1e-7)
+        new.train()
+        with patch.object(new.backbone.encoder,'forward',wraps=new.backbone.encoder.forward) as encode:
+            new(x,c)
+        self.assertEqual(encode.call_args.args[0].shape[0],2*len(x))
         self.assertEqual(p.configuration('ttm_r2_full')['model']['preprocessing'],'none')
         with self.assertRaises(ValueError):
             new(torch.rand(2,1535,3),c)

@@ -14,7 +14,7 @@ import torch
 from torch.utils.data import DataLoader
 from history_windows import WindowDataset
 from ttm.calendar_features import calendar_tensor
-from .model import convert_state,FullForecaster
+from .model import convert_state
 from .rules import TRAINING,objective,rank,eligible
 
 HERE=Path(__file__).resolve().parent
@@ -26,10 +26,7 @@ def initial_model():
     paths=p.model_paths(model_name=NAME)
     if any(path.exists() for path in paths):
         model,metadata=p.load_model(model_name=NAME)
-        if isinstance(model,FullForecaster):
-            return model,dict(kind='active_checkpoint',run_id=metadata['run_id'],weights_sha256=metadata['weights_sha256'])
-        state=convert_state(model.state_dict())
-        lineage=dict(kind='legacy_active_checkpoint',run_id=metadata['run_id'],weights_sha256=metadata['weights_sha256'])
+        return model,dict(kind='active_checkpoint',run_id=metadata['run_id'],weights_sha256=metadata['weights_sha256'])
     else:
         content=(HERE/'parent.pt').read_bytes()
         spec=json.loads((HERE/'parent.json').read_text(encoding='utf-8'))
