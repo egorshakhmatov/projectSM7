@@ -1,0 +1,15 @@
+{
+  "protected_files_unchanged": true,
+  "protected_files": 337,
+  "same_test_examples": 6112,
+  "original_float64_targets": true,
+  "offline_cpu_restore": true,
+  "cpu_gpu_max_error_minutes": {
+    "calendar_residual_seed42": 8.940696716308594e-08,
+    "continue_full_seed42": 1.4901161193847656e-08,
+    "calendar_residual_seed43": 8.940696716308594e-08,
+    "continue_full_seed43": 1.4901161193847656e-08
+  },
+  "production_model_replaced": false,
+  "selection_unchanged_since_assessment": true
+}

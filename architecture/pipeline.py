@@ -35,7 +35,7 @@ from prepare_data import PROJECT_TZ, DELAYS, COUNTS, csv_digest, load_data, load
 TRAIN_LOCK = threading.Lock()
 
 
-def configuration(model_name='gru', *, legacy=False):
+def configuration(model_name='gru'):
     config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
     expected_model = dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                           bidirectional=False, bias=True, dropout=0, batch_first=True,
@@ -64,16 +64,16 @@ def configuration(model_name='gru', *, legacy=False):
                                   batch_size=512 if linear else 128,
                                   learning_rate=0.0005 if linear else 0.00002,
                                   head_learning_rate=0.0005, max_epochs=30, early_stopping_patience=5)
-    if model_name=='ttm_r2_full' and not legacy:
+    if model_name=='ttm_r2_full':
         from ttm_full_runtime.rules import MODEL,TRAINING
         config['model'].update(MODEL)
         config['training'].update(TRAINING)
     return config
 
 
-def create_forecaster(name, *, pretrained=True, legacy=False):
-    """Desktop models include the calendar head. Legacy experiments use the bare network."""
-    if name=='ttm_r2_full' and not legacy:
+def create_forecaster(name, *, pretrained=True):
+    """Construct only the four supported production forecasting architectures."""
+    if name=='ttm_r2_full':
         from ttm_full_runtime.model import RawViewsTTM,FullForecaster
         return FullForecaster(RawViewsTTM(MODEL_SPECS[name],pretrained=pretrained))
     model = create_model(name, pretrained=pretrained)
@@ -130,18 +130,13 @@ def load_model(directory=None, model_name='gru'):
     content = weights.read_bytes()
     if metadata.get('weights_sha256') != hashlib.sha256(content).hexdigest():
         raise ValueError('Контрольная сумма весов не совпала с метаданными.')
-    legacy=False
-    if model_name=='ttm_r2_full' and metadata.get('model')!=config['model']:
-        previous=configuration(model_name,legacy=True)
-        if metadata.get('input')==previous['input'] and metadata.get('model')==previous['model']:
-            config,legacy=previous,True
     if metadata.get('artifact_version') != 1 or metadata.get('input') != config['input'] or metadata.get('model') != config['model']:
         raise ValueError('Несовместимые настройки сохранённой модели.')
     import io
     payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
     if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
         raise ValueError('Веса и метаданные относятся к разным запускам.')
-    model = create_forecaster(model_name, pretrained=False,legacy=legacy).cpu()
+    model = create_forecaster(model_name, pretrained=False).cpu()
     model.load_state_dict(payload['state_dict'], strict=True)
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError('Веса содержат неконечные значения.')

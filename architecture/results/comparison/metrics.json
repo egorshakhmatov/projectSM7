@@ -1,6 +1,6 @@
 {
-  "comparison_id": "20261215T170258Z-58789b63",
-  "created_at_utc": "2026-12-15T17:02:58.162309+00:00",
+  "comparison_id": "20261215T172015Z-8c4442bc",
+  "created_at_utc": "2026-12-15T17:20:15.991720+00:00",
   "model_run_ids": {
     "gru": "20261215T110413Z-6b16d951",
     "arima": "20261215T110505Z-6de851a1",
@@ -392,10 +392,10 @@
     }
   },
   "prediction_files": {
-    "gru": "runs/20261215T170258Z-58789b63/gru/test_predictions.csv",
-    "arima": "runs/20261215T170258Z-58789b63/arima/test_predictions.csv",
-    "ttm_r2_linear": "runs/20261215T170258Z-58789b63/ttm_r2_linear/test_predictions.csv",
-    "ttm_r2_full": "runs/20261215T170258Z-58789b63/ttm_r2_full/test_predictions.csv"
+    "gru": "runs/20261215T172015Z-8c4442bc/gru/test_predictions.csv",
+    "arima": "runs/20261215T172015Z-8c4442bc/arima/test_predictions.csv",
+    "ttm_r2_linear": "runs/20261215T172015Z-8c4442bc/ttm_r2_linear/test_predictions.csv",
+    "ttm_r2_full": "runs/20261215T172015Z-8c4442bc/ttm_r2_full/test_predictions.csv"
   },
   "direction_metric_basis": "conditioned_on_recommended_direction",
   "horizon_steps": 2880,
