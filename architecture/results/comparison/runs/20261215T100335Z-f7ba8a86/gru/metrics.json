@@ -1,0 +1,167 @@
+{
+  "model_run_id": "20261215T090311Z-c41ea489",
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "horizon_steps": 2880,
+  "baseline_spec": {
+    "type": "SeasonalNaive",
+    "period_days": 35,
+    "period_steps": 3360,
+    "lookback_steps": 480
+  },
+  "groups": {
+    "all": {
+      "gru": {
+        "examples": 4576,
+        "mae_minutes": {
+          "A": 0.15551151033242785,
+          "B": 0.15634150245292186,
+          "C": 0.13192881607578377
+        },
+        "correct_choice_rate": 0.413243006993007,
+        "mean_extra_delay_minutes": 0.11848760161713286,
+        "by_direction": {
+          "A": {
+            "selected_examples": 1310,
+            "mae_minutes": 0.15551151033242808,
+            "correct_choice_rate": 0.4770992366412214,
+            "mean_extra_delay_minutes": 0.058246026717557256
+          },
+          "B": {
+            "selected_examples": 573,
+            "mae_minutes": 0.15634150245292183,
+            "correct_choice_rate": 0.4118673647469459,
+            "mean_extra_delay_minutes": 0.08670640837696335
+          },
+          "C": {
+            "selected_examples": 2693,
+            "mae_minutes": 0.1319288160757835,
+            "correct_choice_rate": 0.3824730783512811,
+            "mean_extra_delay_minutes": 0.15455410248793167
+          }
+        },
+        "direction_matrix": {
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "rows": "predicted",
+          "columns": "actual",
+          "tie_aware_counts": [
+            [
+              625,
+              357,
+              328
+            ],
+            [
+              194,
+              236,
+              143
+            ],
+            [
+              863,
+              800,
+              1030
+            ]
+          ],
+          "canonical_counts": [
+            [
+              625,
+              357,
+              328
+            ],
+            [
+              197,
+              233,
+              143
+            ],
+            [
+              863,
+              800,
+              1030
+            ]
+          ],
+          "actual_tie_examples": 22,
+          "canonical_tie_break": "first_minimum_A_B_C",
+          "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+        }
+      },
+      "baseline": {
+        "examples": 4576,
+        "mae_minutes": {
+          "A": 0.21819190843531527,
+          "B": 0.2009661656468531,
+          "C": 0.1898694973776224
+        },
+        "correct_choice_rate": 0.3887674825174825,
+        "mean_extra_delay_minutes": 0.138056600743007,
+        "by_direction": {
+          "A": {
+            "selected_examples": 1390,
+            "mae_minutes": 0.2181919084353147,
+            "correct_choice_rate": 0.38633093525179857,
+            "mean_extra_delay_minutes": 0.1417211438848921
+          },
+          "B": {
+            "selected_examples": 1546,
+            "mae_minutes": 0.20096616564685316,
+            "correct_choice_rate": 0.36869340232858994,
+            "mean_extra_delay_minutes": 0.15358258020698579
+          },
+          "C": {
+            "selected_examples": 1640,
+            "mae_minutes": 0.1898694973776224,
+            "correct_choice_rate": 0.4097560975609756,
+            "mean_extra_delay_minutes": 0.1203146012195122
+          }
+        },
+        "direction_matrix": {
+          "labels": [
+            "A",
+            "B",
+            "C"
+          ],
+          "rows": "predicted",
+          "columns": "actual",
+          "tie_aware_counts": [
+            [
+              537,
+              423,
+              430
+            ],
+            [
+              574,
+              570,
+              402
+            ],
+            [
+              568,
+              400,
+              672
+            ]
+          ],
+          "canonical_counts": [
+            [
+              537,
+              423,
+              430
+            ],
+            [
+              578,
+              566,
+              402
+            ],
+            [
+              570,
+              401,
+              669
+            ]
+          ],
+          "actual_tie_examples": 22,
+          "canonical_tie_break": "first_minimum_A_B_C",
+          "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+        }
+      }
+    }
+  }
+}

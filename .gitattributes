@@ -1,1 +1,2 @@
 data-project/traffic_delays.csv text eol=lf
+architecture/ttm/configs/*.json text eol=lf

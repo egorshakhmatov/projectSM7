@@ -45,7 +45,7 @@ class ModelChecks(unittest.TestCase):
         with patch('environment.metadata.version', return_value='0.0.0'):
             result = check_environment()
         self.assertFalse(result['ready'])
-        self.assertEqual(len(result['errors']), 4)
+        self.assertEqual(len(result['errors']), 6)
 
 
 if __name__ == '__main__':

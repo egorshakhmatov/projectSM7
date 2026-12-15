@@ -1,0 +1,73 @@
+{
+  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "comparison_id": "20261215T100335Z-f7ba8a86",
+  "examples": 4576,
+  "first_target": "2025-11-14T02:00:00-06:00",
+  "last_target": "2025-12-31T17:45:00-06:00",
+  "models": {
+    "gru": {
+      "run_id": "20261215T090311Z-c41ea489",
+      "context": 52,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true
+    },
+    "arima": {
+      "run_id": "20261215T090401Z-d9416edd",
+      "context": 52,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true
+    },
+    "ttm_r2_linear": {
+      "run_id": "20261215T090412Z-c2609dc2",
+      "context": 1536,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true,
+      "ibm_tensors_unchanged": 132,
+      "ibm_tensors_changed": 0,
+      "trainable_parameters": 3151,
+      "total_parameters": 2789263
+    },
+    "ttm_r2_full": {
+      "run_id": "20261215T090443Z-22cda8b5",
+      "context": 1536,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true,
+      "ibm_tensors_unchanged": 0,
+      "ibm_tensors_changed": 132,
+      "trainable_parameters": 2789263,
+      "total_parameters": 2789263
+    },
+    "ttm_r3_linear": {
+      "run_id": "20261215T090853Z-6ebcfc2a",
+      "context": 3072,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true,
+      "ibm_tensors_unchanged": 434,
+      "ibm_tensors_changed": 0,
+      "trainable_parameters": 14799,
+      "total_parameters": 24432755
+    },
+    "ttm_r3_full": {
+      "run_id": "20261215T090936Z-260b2ca6",
+      "context": 3072,
+      "prediction_rows": 4576,
+      "source_hashes_match": true,
+      "metrics_reproduced": true,
+      "trained_without_test": true,
+      "ibm_tensors_unchanged": 0,
+      "ibm_tensors_changed": 434,
+      "trainable_parameters": 24432755,
+      "total_parameters": 24432755
+    }
+  }
+}

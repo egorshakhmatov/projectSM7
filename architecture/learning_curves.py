@@ -115,10 +115,12 @@ def learning_curves_figure(curves, errors=None, unit=UNITS[0], *, figure=None):
         raise ValueError('Неизвестная единица ошибки.')
     errors = errors or {}
     if figure is None:
-        figure = Figure(figsize=(11.5, 7.7), dpi=100, layout='constrained', facecolor='#f3f6f7')
+        figure = Figure(figsize=(13, 9.5), dpi=100, layout='constrained', facecolor='#f3f6f7')
     else:
         figure.clear()
-    axes = figure.subplots(len(NEURAL_NAMES),1, squeeze=False).ravel()
+    axes = figure.subplots((len(NEURAL_NAMES)+1)//2,2, squeeze=False).ravel()
+    for unused in axes[len(NEURAL_NAMES):]:
+        unused.set_visible(False)
     figure.suptitle('Кривые обучения сохранённых моделей', fontsize=17, fontweight='bold')
     for axis,name in zip(axes,NEURAL_NAMES):
         curve = curves.get(name)

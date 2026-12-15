@@ -1,7 +1,7 @@
 {
   "artifact_version": 1,
-  "run_id": "20261214T210802Z-8d1f02c9",
-  "created_at_utc": "2026-12-14T21:08:02.180500+00:00",
+  "run_id": "20261215T090401Z-d9416edd",
+  "created_at_utc": "2026-12-15T09:04:01.965062+00:00",
   "input": {
     "window_size": 52,
     "feature_names": [
@@ -11,7 +11,8 @@
     ],
     "units": "minutes",
     "step_minutes": 15,
-    "horizon_minutes": 43200
+    "horizon_minutes": 43200,
+    "comparison_min_history": 3072
   },
   "model": {
     "type": "ARIMA",
@@ -63,14 +64,14 @@
     "numpy": "2.3.5"
   },
   "code": {
-    "commit": "af902b7d7e5b69c84e142eaf91483d7a5ab34c73",
+    "commit": "e7b5f6f26c7cb8b2a7fd3b1401f53eda69a2f9f3",
     "working_tree_dirty": true
   },
-  "train_examples": 45763,
-  "validation_examples": 7166,
+  "train_examples": 43172,
+  "validation_examples": 4575,
   "test_used_for_selection": false,
   "selected_order": [
-    1,
+    2,
     0,
     0
   ],
@@ -81,7 +82,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07112564670082122
+      "validation_mse": 0.07533098656803126
     },
     {
       "order": [
@@ -89,7 +90,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07112767548067876
+      "validation_mse": 0.07533061683791335
     },
     {
       "order": [
@@ -97,7 +98,7 @@
         0,
         0
       ],
-      "validation_mse": 0.07113173481785959
+      "validation_mse": 0.07533063270500294
     },
     {
       "order": [
@@ -105,7 +106,7 @@
         1,
         0
       ],
-      "validation_mse": 0.0806940267941565
+      "validation_mse": 0.08273018364093072
     },
     {
       "order": [
@@ -113,7 +114,7 @@
         1,
         0
       ],
-      "validation_mse": 0.08061535577148359
+      "validation_mse": 0.08270481586807536
     },
     {
       "order": [
@@ -121,18 +122,18 @@
         1,
         0
       ],
-      "validation_mse": 0.08045029962753095
+      "validation_mse": 0.08266725468568019
     }
   ],
-  "validation_mse": 0.07112564670082122,
+  "validation_mse": 0.07533061683791335,
   "source_sha256": {
-    "pipeline.py": "000c5e000ba6de4ccd9017f26d269c20e0029d63c37cfa1970e4235463215b7e",
-    "model.py": "a04330a99db3716d743ab2ec19bb7fc47d6953901ed26f00f1df19db9c47bcd9",
+    "pipeline.py": "641eec966ed585d3f7e0b09e9f21bd249e8c73a0f1caafdd770443c1e4903170",
+    "model.py": "12b3f238597eedfc6a2d9057c2a4850ed81b1fd1c335b80328560a163d14c0fd",
     "arima_training.py": "a0f3b03ff2a39950960cf13fdcf5a50870e96da31da6cdea00b346a5bbce23c1",
     "config.json": "35d5ddff0d86ce917140363dbe27caea6b4609c1ec293269eb979f80bed5164f",
-    "forecast_contract.py": "2496a12b256b7a8adddc5815b997230dad95a7615516795ad615f6c241c52f55",
-    "../data-project/prepare_data.py": "4e9381eeb3aa2ff0e6d64feba12e30d41830c773a9fae7f709341d11f3040167"
+    "forecast_contract.py": "edd808a131eecac78bcab468b5d6adeed61523d4e27be7bf4e6beab95826c2cf",
+    "../data-project/prepare_data.py": "8a7e02294a1b6b9e67bdafc4a9aa2cd853bc696e9e42a551f462146c64b13bcb"
   },
   "source_hash_line_endings": "LF",
-  "weights_sha256": "5137e586cabf54608951b7abc85838d9a9c9b76315a55df7fd1f7836e7f264ed"
+  "weights_sha256": "3f6c02ab7b21926d439aff56f582644dc8ff2003803b9b38505aac89648640da"
 }

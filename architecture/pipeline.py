@@ -21,9 +21,10 @@ import torch
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from model import MODEL_NAMES, MODEL_SPECS, TrafficARIMA, create_model
+from model import MODEL_NAMES, MODEL_SPECS, TTM_NAMES, TrafficARIMA, create_model
 from forecast_contract import (WINDOW, HORIZON, HORIZON_MINUTES, STEP_MINUTES,
-                               SEASONAL_LOOKBACK, BASELINE_SPEC)
+                               SEASONAL_LOOKBACK, BASELINE_SPEC, MODEL_WINDOWS, MIN_HISTORY)
+from history_windows import WindowDataset, cache_linear_features
 from ttm.calendar_features import CALENDAR, CalendarForecaster, calendar_tensor
 
 ROOT = Path(__file__).resolve().parent
@@ -51,19 +52,25 @@ def configuration(model_name='gru'):
         raise ValueError(f'Неизвестная модель: {model_name}')
     # Copy nested specifications so callers cannot change the registry.
     config['model'] = json.loads(json.dumps(MODEL_SPECS[model_name]))
+    config['input']['window_size'] = MODEL_WINDOWS[model_name]
+    config['input']['comparison_min_history'] = MIN_HISTORY
     if model_name != 'arima':
         config['input']['calendar'] = json.loads(json.dumps(CALENDAR))
-        config['model']['calendar_head'] = 'affine_per_direction_v1'
-    if model_name in ('ttm_full', 'ttm_mix'):
-        config['training'].update(trainable='all', batch_size=512, learning_rate=0.0005,
-                                  max_epochs=30, early_stopping_patience=5)
+        config['model']['calendar_head'] = ('linear_additive_per_direction_v1' if model_name in TTM_NAMES
+                                          else 'affine_per_direction_v1')
+    if model_name in TTM_NAMES:
+        linear = model_name.endswith('_linear')
+        config['training'].update(trainable=MODEL_SPECS[model_name]['trainable'],
+                                  batch_size=(512 if '_r2_' in model_name else 256) if linear else (128 if '_r2_' in model_name else 32),
+                                  learning_rate=0.0005 if linear else 0.00002,
+                                  head_learning_rate=0.0005, max_epochs=30, early_stopping_patience=5)
     return config
 
 
-def create_forecaster(name):
+def create_forecaster(name, *, pretrained=True):
     """Desktop models include the calendar head. Legacy experiments use the bare network."""
-    model = create_model(name)
-    return CalendarForecaster(model) if name != 'arima' else model
+    model = create_model(name, pretrained=pretrained)
+    return CalendarForecaster(model, linear=name in TTM_NAMES) if name != 'arima' else model
 
 
 def atomic_json(path, payload):
@@ -122,7 +129,7 @@ def load_model(directory=None, model_name='gru'):
     payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
     if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
         raise ValueError('Веса и метаданные относятся к разным запускам.')
-    model = create_forecaster(model_name).cpu()
+    model = create_forecaster(model_name, pretrained=False).cpu()
     model.load_state_dict(payload['state_dict'], strict=True)
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError('Веса содержат неконечные значения.')
@@ -142,7 +149,7 @@ def code_version():
             'working_tree_dirty': bool(dirty.stdout.strip())}
 
 
-def mean_loss(model, loader, criterion, optimizer=None):
+def mean_loss(model, loader, criterion, optimizer=None, scaler=None):
     model.train(optimizer is not None)
     device = next(model.parameters()).device
     total, count = 0.0, 0
@@ -150,14 +157,25 @@ def mean_loss(model, loader, criterion, optimizer=None):
         for history, target, *context in loader:
             if optimizer is not None:
                 optimizer.zero_grad(set_to_none=True)
-            predictions = model(history.to(device), *(x.to(device) for x in context))
             target = target.to(device)
-            loss = criterion(predictions, target)
+            with torch.autocast(device_type=device.type, dtype=torch.float16, enabled=scaler is not None):
+                forward = model.forward_encoded if getattr(loader.dataset, 'encoded', False) else model
+                predictions = forward(history.to(device), *(x.to(device) for x in context))
+                loss = criterion(predictions, target)
             if not torch.isfinite(loss):
                 raise ValueError('Потеря обучения стала неконечной.')
             if optimizer is not None:
-                loss.backward()
-                optimizer.step()
+                if scaler is not None:
+                    scaler.scale(loss).backward()
+                    scaler.unscale_(optimizer)
+                else:
+                    loss.backward()
+                torch.nn.utils.clip_grad_norm_((p for p in model.parameters() if p.requires_grad), 1.0)
+                if scaler is not None:
+                    scaler.step(optimizer)
+                    scaler.update()
+                else:
+                    optimizer.step()
             total += loss.item() * len(history)
             count += len(history)
     if not count:
@@ -176,14 +194,16 @@ def train(progress=None, cancel=None, output_directory=None, model_name='gru'):
             with FileLock(str(ROOT / '.runtime' / 'training.lock'), timeout=0):
                 if model_name == 'arima':
                     return _train_arima(progress, cancel, output_directory)
-                return _train(progress, cancel, output_directory, model_name)
+                with tempfile.TemporaryDirectory(dir=ROOT / '.runtime', prefix='linear-features-',
+                                                 ignore_cleanup_errors=True) as cache_directory:
+                    return _train(progress, cancel, output_directory, model_name, Path(cache_directory))
         except Timeout:
             raise ValueError('Обучение уже запущено в другом процессе.') from None
     finally:
         TRAIN_LOCK.release()
 
 
-def _train(progress, cancel, output_directory, model_name='gru'):
+def _train(progress, cancel, output_directory, model_name='gru', cache_directory=None):
     config = configuration(model_name)
     settings = config['training']
     random.seed(settings['seed'])
@@ -197,23 +217,36 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     provenance_hash = hashlib.sha256((DATA / 'provenance.json').read_bytes()).hexdigest()
     report('Загрузка train и validation. Тестовые примеры не используются для выбора модели.')
     timed = 'calendar' in config['input']
-    x_train, y_train, *train_times = load_split('train', include_origins=timed)
-    x_val, y_val, *val_times = load_split('validation', include_origins=timed)
+    x_train, y_train, *train_times = load_split('train', include_origins=timed, window_size=MODEL_WINDOWS[model_name])
+    x_val, y_val, *val_times = load_split('validation', include_origins=timed, window_size=MODEL_WINDOWS[model_name])
     started = time.monotonic()
     model = create_forecaster(model_name)
-    device = 'cuda' if model_name in ('ttm_full', 'ttm_mix') and torch.cuda.is_available() else 'cpu'
+    device = 'cuda' if model_name in TTM_NAMES and torch.cuda.is_available() else 'cpu'
     model.to(device)
+    scaler = torch.amp.GradScaler('cuda') if device == 'cuda' else None
+    settings['mixed_precision'] = 'float16' if scaler is not None else None
+    settings['gradient_clip_norm'] = 1.0
     report(f'Устройство {device}. Обучаемых параметров: {sum(p.numel() for p in model.parameters() if p.requires_grad)}.')
 
     def make_dataset(x, y, origins=None):
-        inputs = torch.from_numpy(np.asarray(x, dtype=np.float32))
-        extra = (calendar_tensor(origins),) if timed else ()
-        return TensorDataset(inputs, torch.from_numpy(np.asarray(y, dtype=np.float32)), *extra)
+        return WindowDataset(x, y, calendar_tensor(origins) if timed else None)
 
-    train_loader = DataLoader(make_dataset(x_train, y_train, *train_times), batch_size=settings['batch_size'], shuffle=True,
+    train_dataset = make_dataset(x_train, y_train, *train_times)
+    val_dataset = make_dataset(x_val, y_val, *val_times)
+    if model_name.endswith('_linear') and cache_directory is not None:
+        train_dataset = cache_linear_features(model, train_dataset, cache_directory / 'train.npy', settings['batch_size'], report, cancel)
+        val_dataset = cache_linear_features(model, val_dataset, cache_directory / 'validation.npy', settings['batch_size'], report, cancel)
+        settings['frozen_feature_cache'] = dict(dtype='float32', includes='real_context_features_and_local_scale', temporary=True)
+    train_loader = DataLoader(train_dataset, batch_size=settings['batch_size'], shuffle=True,
                               drop_last=settings['drop_last'], num_workers=0, generator=torch.Generator().manual_seed(settings['seed']))
-    val_loader = DataLoader(make_dataset(x_val, y_val, *val_times), batch_size=settings['batch_size'], shuffle=False, num_workers=0)
-    optimizer = torch.optim.Adam(model.parameters(), lr=settings['learning_rate'])
+    val_loader = DataLoader(val_dataset, batch_size=settings['batch_size'], shuffle=False, num_workers=0)
+    parameters = [p for p in model.parameters() if p.requires_grad]
+    if model_name in TTM_NAMES and model_name.endswith('_full'):
+        head = list(model.backbone.head.parameters()) + list(model.calendar.parameters())
+        head_ids = {id(p) for p in head}
+        parameters = [{'params': [p for p in parameters if id(p) not in head_ids], 'lr': settings['learning_rate']},
+                      {'params': head, 'lr': settings['head_learning_rate']}]
+    optimizer = torch.optim.Adam(parameters, lr=settings['learning_rate'])
     criterion = nn.MSELoss()
     run_id = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + uuid.uuid4().hex[:8]
     result_base = (Path(output_directory) / 'training_results' if output_directory
@@ -225,8 +258,9 @@ def _train(progress, cancel, output_directory, model_name='gru'):
     history = []
     versions = {name: importlib.metadata.version(name) for name in ('torch', 'numpy', 'pandas', 'matplotlib')}
     sources = ['pipeline.py', 'model.py', 'config.json', 'ttm/calendar_features.py', 'forecast_contract.py', '../data-project/prepare_data.py']
-    if model_name in ('ttm_full', 'ttm_mix'):
-        sources.append('ttm/full.py')
+    if model_name in TTM_NAMES:
+        sources.extend(['ttm/long_history.py', 'ttm/checkpoints.json', 'history_windows.py',
+                        'ttm/vendor/modeling_tinytimemixer.py', 'ttm/vendor/configuration_tinytimemixer.py'])
     training_metadata = {
         'artifact_version': 1, 'run_id': run_id, 'created_at_utc': datetime.now(timezone.utc).isoformat(),
         'input': config['input'], 'model': config['model'], 'training': settings,
@@ -238,13 +272,15 @@ def _train(progress, cancel, output_directory, model_name='gru'):
                           for name in sources},
         'source_hash_line_endings': 'LF',
         'cpu_threads': 2, 'training_device': device,
+        'total_parameters': sum(p.numel() for p in model.parameters()),
+        'trainable_parameters': sum(p.numel() for p in model.parameters() if p.requires_grad),
     }
     for epoch in range(1, settings['max_epochs'] + 1):
         if cancel is not None and cancel.is_set():
             raise ValueError('Обучение отменено. Ранее опубликованная модель сохранена.')
         epoch_start = time.monotonic()
-        train_loss = mean_loss(model, train_loader, criterion, optimizer)
-        validation_loss = mean_loss(model, val_loader, criterion)
+        train_loss = mean_loss(model, train_loader, criterion, optimizer, scaler)
+        validation_loss = mean_loss(model, val_loader, criterion, None, scaler)
         history.append(dict(epoch=epoch, train_mse=train_loss, validation_mse=validation_loss))
         if validation_loss < best_loss:
             best_loss, best_epoch, stale = validation_loss, epoch, 0
@@ -322,10 +358,15 @@ def _train_arima(progress, cancel, output_directory):
 
 
 def forecast_array(model, histories, batch_size=512, *, origins=None):
+    # Large contexts need small inference batches too, particularly on CPU.
+    backbone = model.backbone if isinstance(model, CalendarForecaster) else model
+    if hasattr(backbone, 'window_size'):
+        batch_size = min(batch_size, 64 if backbone.window_size == 3072 else 128)
     timed = isinstance(model, CalendarForecaster)
     if timed and (origins is None or len(origins) != len(histories)):
         raise ValueError('Укажите время последнего наблюдения каждого окна нейросети.')
     result = []
+    device = next(model.parameters(), torch.empty(0)).device
     with torch.inference_mode():
         for start in range(0, len(histories), batch_size):
             dtype = torch.float64 if isinstance(model, TrafficARIMA) else torch.float32
@@ -333,7 +374,7 @@ def forecast_array(model, histories, batch_size=512, *, origins=None):
             if not torch.isfinite(batch).all() or (batch < 0).any():
                 raise ValueError('Входные задержки не представимы конечными неотрицательными float32.')
             context = (calendar_tensor(origins[start:start+batch_size]),) if timed else ()
-            result.append(model(batch, *context).numpy())
+            result.append(model(batch.to(device), *(x.to(device) for x in context)).cpu().numpy())
     if not result:
         raise ValueError('Нет входных окон.')
     predictions = np.concatenate(result).astype(np.float64)
@@ -392,12 +433,14 @@ def text_digest_matches(expected, content):
 def evaluate(model_directory=None, output_directory=None, progress=None, model_name='gru'):
     report = progress or (lambda message: None)
     model, metadata = load_model(model_directory, model_name)
+    if model_name in TTM_NAMES and torch.cuda.is_available():
+        model.to('cuda')
     if csv_digest(DATA / 'traffic_delays.csv') != metadata['csv_sha256_lf']:
         raise ValueError('Набор данных отличается от использованного при обучении.')
     if not text_digest_matches(metadata['provenance_sha256'], (DATA / 'provenance.json').read_bytes()):
         raise ValueError('Изменилось описание обучающего набора.')
     report('Оценка на отложенных тестовых окнах.')
-    x, y = load_split('test')
+    x, y = load_split('test', window_size=MODEL_WINDOWS[model_name])
     actual = np.asarray(y, dtype=np.float64)
     rows = load_data()
     origins = [i for i in valid_origins(rows) if rows[i]['split'] == 'test']
@@ -436,7 +479,7 @@ def parse_time(value):
     return stamp
 
 
-def read_history(csv_path, at=None):
+def read_history(csv_path, at=None, *, window_size=WINDOW):
     with Path(csv_path).open(encoding='utf-8-sig', newline='') as stream:
         reader = csv.DictReader(stream)
         names = reader.fieldnames or []
@@ -454,14 +497,14 @@ def read_history(csv_path, at=None):
             previous = stamp
             if cutoff is None or stamp <= cutoff:
                 selected.append((stamp, row))
-        if len(selected) < 52:
-            raise ValueError('Для прогноза нужны минимум 52 наблюдения до выбранного времени.')
-        selected = selected[-52:]
+        if len(selected) < window_size:
+            raise ValueError(f'Для этой модели нужны минимум {window_size} наблюдения до выбранного времени.')
+        selected = selected[-window_size:]
         if cutoff is not None and selected[-1][0] != cutoff:
             raise ValueError('В истории нет строки с выбранным временем t.')
         times = [entry[0] for entry in selected]
         if any(right-left != timedelta(minutes=15) for left, right in zip(times, times[1:])):
-            raise ValueError('В последних 52 наблюдениях нужен шаг ровно 15 минут.')
+            raise ValueError(f'В последних {window_size} наблюдениях нужен шаг ровно 15 минут.')
         history = [[float(row[name]) for name in DELAYS] for _, row in selected]
         values = np.asarray(history, dtype=np.float64)
         if not np.isfinite(values).all() or (values < 0).any():
@@ -473,7 +516,7 @@ def predict(csv_path=None, at=None, model_directory=None, output_path=None, mode
     if output_path and Path(output_path).resolve() == Path(csv_path or DATA / 'traffic_delays.csv').resolve():
         raise ValueError('Файл прогноза не должен перезаписывать входную историю.')
     model, metadata = load_model(model_directory, model_name)
-    history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at)
+    history, origin = read_history(csv_path or DATA / 'traffic_delays.csv', at, window_size=MODEL_WINDOWS[model_name])
     values = forecast_array(model, history[None, :, :], origins=[origin])[0].tolist()
     result = {'forecast_origin': origin.astimezone(PROJECT_TZ).isoformat(),
               'target_time': (origin.astimezone(PROJECT_TZ) + timedelta(minutes=HORIZON_MINUTES)).isoformat(),
@@ -492,7 +535,7 @@ def make_control_example(model_directory=None):
     stream = io.StringIO(newline='')
     writer = csv.DictWriter(stream, fieldnames=['timestamp', *DELAYS])
     writer.writeheader()
-    for row in rows[origin-51:origin+1]:
+    for row in rows[origin-MIN_HISTORY+1:origin+1]:
         writer.writerow({name: row[name] for name in writer.fieldnames})
     destination = ROOT / 'examples'
     atomic_bytes(destination / 'history.csv', stream.getvalue().encode('utf-8'))

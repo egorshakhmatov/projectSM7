@@ -1,0 +1,7 @@
+{
+  "package": "granite-tsfm",
+  "version": "0.3.12",
+  "wheel_url": "https://files.pythonhosted.org/packages/14/96/acdddc684bc11d50ef7d693429f03ffb35dae0929c30eef75589d3043700/granite_tsfm-0.3.12-py3-none-any.whl",
+  "wheel_sha256": "9e18111bd3d190e9399bd8d86bcfd95197053242a1e418d9a277ff5af608dbc8",
+  "scope": "Unmodified IBM TTM configuration and model modules only"
+}

@@ -9,6 +9,8 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import pipeline
+from model import TTM_NAMES
+from forecast_contract import MODEL_WINDOWS
 from ttm.calendar_features import FEATURES, calendar_tensor, features, is_holiday
 
 
@@ -48,8 +50,9 @@ class CalendarChecks(unittest.TestCase):
     def test_calendar_contract_matches_across_neural_models(self):
         gru = pipeline.configuration('gru')
         self.assertEqual(len(gru['input']['calendar']['features']), 25)
-        for name in ('ttm_full', 'ttm_mix'):
-            self.assertEqual(gru['input'], pipeline.configuration(name)['input'])
+        for name in TTM_NAMES:
+            self.assertEqual(gru['input']['calendar'], pipeline.configuration(name)['input']['calendar'])
+            self.assertEqual(pipeline.configuration(name)['input']['window_size'], MODEL_WINDOWS[name])
         self.assertNotIn('calendar', pipeline.configuration('arima')['input'])
         gru['input']['calendar']['features'].clear()
         self.assertEqual(len(pipeline.configuration('gru')['input']['calendar']['features']), 25)
@@ -58,7 +61,8 @@ class CalendarChecks(unittest.TestCase):
     def test_initial_forecast_and_calendar_gradients(self):
         times = ['2025-07-04T08:15:00-06:00', '2025-01-02T18:15:00-06:00']
         x = torch.linspace(.1, .6, 52).reshape(1,52,1).expand(2,52,3)
-        for name in ('gru','ttm_full','ttm_mix'):
+        for name in ('gru', *TTM_NAMES):
+            x = torch.linspace(.1, .6, MODEL_WINDOWS[name]).reshape(1, MODEL_WINDOWS[name], 1).expand(2, MODEL_WINDOWS[name], 3)
             model = pipeline.create_forecaster(name).eval()
             prediction = model(x, calendar_tensor(times))
             torch.testing.assert_close(prediction, model.backbone(x))
@@ -75,10 +79,11 @@ class CalendarChecks(unittest.TestCase):
         x, y, times = pipeline.load_split('test', include_origins=True)
         path = pipeline.ROOT / 'examples' / 'history.csv'
         history, origin = pipeline.read_history(path)
-        np.testing.assert_array_equal(history, x[0])
+        np.testing.assert_allclose(history, x[0])
         self.assertEqual(origin.isoformat(), times[0])
         self.assertEqual(len(times), len(y))
-        for name in ('gru', 'ttm_full', 'ttm_mix'):
+        for name in ('gru', *TTM_NAMES):
+            history, origin = pipeline.read_history(path, window_size=MODEL_WINDOWS[name])
             model, _ = pipeline.load_model(model_name=name)
             forecasts = pipeline.forecast_array(model, [history]*2, batch_size=1,
                                                 origins=[origin, origin + timedelta(hours=8)])
