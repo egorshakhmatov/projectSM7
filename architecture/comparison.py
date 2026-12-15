@@ -1,4 +1,4 @@
-"""One comparison protocol for GRU, ARIMA, four IBM TTM variants and Seasonal Naive."""
+"""One comparison protocol for GRU, ARIMA, two IBM TTM variants and Seasonal Naive."""
 from datetime import datetime, timezone
 from pathlib import Path
 import uuid
@@ -51,5 +51,5 @@ def evaluate_comparison(progress=None, output_directory=None):
                           for group, pair in combined['groups'].items()}
     atomic_json(run_directory / 'metrics.json', combined)
     atomic_json(destination / 'metrics.json', combined)
-    report('Сравнение завершено: GRU, ARIMA, четыре варианта TTM и Baseline.')
+    report('Сравнение завершено: GRU, ARIMA, два варианта TTM и Baseline.')
     return combined

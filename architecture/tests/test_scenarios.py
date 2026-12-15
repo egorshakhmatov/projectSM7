@@ -11,7 +11,7 @@ import numpy as np
 SCENARIOS=Path(__file__).resolve().parents[2]/'data-project'/'scenarios'
 sys.path.insert(0,str(SCENARIOS))
 from build_dataset import (rezone, advance_queue, calendar_digest, context_for_days, draw_accident,
-                           fit_profile, generate, seasonal_context)
+                           fit_profile, generate, seasonal_context, directional_profile)
 
 
 class ScenarioChecks(unittest.TestCase):
@@ -99,13 +99,19 @@ class ScenarioChecks(unittest.TestCase):
         balanced=sum(c['balanced'] for c in contexts.values())
         self.assertGreater(balanced,0)
         self.assertLess(balanced/len(days),.04)
-        for c in contexts.values():
-            weights=c['weights']
-            self.assertAlmostEqual(float(weights.sum()),3)
-            if not c['balanced']:
-                self.assertGreaterEqual(float(weights.max()/weights.min()),1.8)
-        dominant=np.bincount([int(c['weights'].argmax()) for c in contexts.values() if not c['balanced']],minlength=3)
-        self.assertTrue((dominant>200).all())
+        for day,c in contexts.items():
+            self.assertAlmostEqual(float(c['weights'].sum()),3)
+            for hour in (0,8,12,18):
+                weights=directional_profile(datetime.combine(day,datetime.min.time()).replace(hour=hour),False,c['weights'])
+                self.assertAlmostEqual(float(weights.sum()),3)
+                self.assertGreaterEqual(float(weights.max()/weights.min()),1.8-1e-10)
+        # Persistent road roles remain stable across random seeds and four seasons.
+        for month in (1,4,7,10):
+            day=date(2024,month,15)
+            while day.weekday()>=5:day+=timedelta(days=1)
+            self.assertEqual(directional_profile(datetime.combine(day,datetime.min.time()).replace(hour=8)).argmax(),0)
+            self.assertEqual(directional_profile(datetime.combine(day,datetime.min.time()).replace(hour=12)).argmax(),2)
+            self.assertEqual(directional_profile(datetime.combine(day,datetime.min.time()).replace(hour=18)).argmax(),1)
 
     def test_four_seasons_have_distinct_effects_and_smooth_transitions(self):
         seasons=[seasonal_context(datetime(2024,m,16,12)) for m in (1,4,7,10)]

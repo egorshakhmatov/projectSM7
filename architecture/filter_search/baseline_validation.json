@@ -1,0 +1,80 @@
+{
+  "examples": 6111,
+  "mae_minutes": {
+    "A": 0.11202517967057989,
+    "B": 0.07252983206986342,
+    "C": 0.09178753985139934
+  },
+  "correct_choice_rate": 0.6522664048437244,
+  "mean_extra_delay_minutes": 0.030783424480445097,
+  "by_direction": {
+    "A": {
+      "selected_examples": 3456,
+      "mae_minutes": 0.1120251796705802,
+      "correct_choice_rate": 0.6304976851851852,
+      "mean_extra_delay_minutes": 0.029396835648148146
+    },
+    "B": {
+      "selected_examples": 2332,
+      "mae_minutes": 0.0725298320698634,
+      "correct_choice_rate": 0.7019725557461407,
+      "mean_extra_delay_minutes": 0.027265431389365352
+    },
+    "C": {
+      "selected_examples": 323,
+      "mae_minutes": 0.09178753985139934,
+      "correct_choice_rate": 0.5263157894736842,
+      "mean_extra_delay_minutes": 0.07101875232198143
+    }
+  },
+  "direction_matrix": {
+    "labels": [
+      "A",
+      "B",
+      "C"
+    ],
+    "rows": "predicted",
+    "columns": "actual",
+    "tie_aware_counts": [
+      [
+        2179,
+        661,
+        616
+      ],
+      [
+        324,
+        1637,
+        371
+      ],
+      [
+        112,
+        41,
+        170
+      ]
+    ],
+    "canonical_counts": [
+      [
+        2179,
+        661,
+        616
+      ],
+      [
+        324,
+        1637,
+        371
+      ],
+      [
+        112,
+        41,
+        170
+      ]
+    ],
+    "actual_tie_examples": 98,
+    "canonical_tie_break": "first_minimum_A_B_C",
+    "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+  },
+  "mse": 0.05423695351079447,
+  "mean_mae_seconds": 5.526851031836859,
+  "balanced_accuracy": 0.5600243528318819,
+  "zero_prediction_share": 0.08481972399498172
+}

@@ -18,9 +18,9 @@ from history_windows import HistoryWindows, WindowDataset, cache_linear_features
 class LongHistoryChecks(unittest.TestCase):
     def test_contexts_share_targets_without_padding_or_future(self):
         reference = None
-        for size in (52, 1536, 3072):
+        for size in (52, 1536):
             x, y, times = pipeline.load_split('validation', include_origins=True, window_size=size)
-            self.assertEqual(len(x), 4575)
+            self.assertEqual(len(x), 6111)
             self.assertEqual(np.asarray(x[0]).shape, (size, 3))
             if reference is None:
                 reference = np.asarray(x[0]), y, times
@@ -33,9 +33,9 @@ class LongHistoryChecks(unittest.TestCase):
         rows = pipeline.load_data()
         origins = [i for i in pipeline.valid_origins(rows) if rows[i]['split'] == 'validation']
         first = origins[0]
-        np.testing.assert_allclose(x[0], [[float(r[k]) for k in pipeline.DELAYS] for r in rows[first-3071:first+1]], rtol=1e-6)
-        self.assertEqual(rows[first-3071]['split'], rows[first+HORIZON]['split'])
-        self.assertEqual(MIN_HISTORY, 3072)
+        np.testing.assert_allclose(x[0], [[float(r[k]) for k in pipeline.DELAYS] for r in rows[first-1535:first+1]], rtol=1e-6)
+        self.assertEqual(rows[first-1535]['split'], rows[first+HORIZON]['split'])
+        self.assertEqual(MIN_HISTORY, 1536)
 
     def test_short_csv_is_rejected_for_each_ttm(self):
         from test_pipeline import PipelineChecks
@@ -48,9 +48,9 @@ class LongHistoryChecks(unittest.TestCase):
 
     def test_frozen_feature_cache_matches_direct_forecasts(self):
         torch.set_num_threads(2)
-        for name in ('ttm_r2_linear', 'ttm_r3_linear'):
+        for name in ('ttm_r2_linear',):
             with self.subTest(model=name), tempfile.TemporaryDirectory() as folder:
-                model = pipeline.create_forecaster(name).eval()
+                model = pipeline.create_forecaster(name,pretrained=False).eval()
                 history = np.random.default_rng(7).uniform(.1, .7, (2, MODEL_WINDOWS[name], 3)).astype('float32')
                 calendar = calendar_tensor(['2025-01-01T08:00:00-06:00']*2)
                 dataset = WindowDataset(history, [[.2, .3, .4]]*2, calendar)

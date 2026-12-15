@@ -153,8 +153,8 @@ def main() -> int:
     training = commands.add_parser("train", help="обучить выбранную модель по train и validation")
     from forecast_contract import MODEL_WINDOWS
     training.add_argument('--model', choices=tuple(MODEL_WINDOWS), default='gru')
-    commands.add_parser('train-all', help='обучить GRU, ARIMA и четыре TTM по очереди')
-    comparison = commands.add_parser('compare', help='сравнить все шесть моделей на одинаковом test')
+    commands.add_parser('train-all', help='обучить GRU, ARIMA и две TTM по очереди')
+    comparison = commands.add_parser('compare', help='сравнить все четыре модели на одинаковом test')
     comparison.add_argument('--output-directory', type=Path)
     evaluation = commands.add_parser("evaluate", help="сравнить выбранную модель и базовый алгоритм на test")
     evaluation.add_argument('--model', choices=tuple(MODEL_WINDOWS), default='gru')

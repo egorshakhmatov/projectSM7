@@ -1,0 +1,5 @@
+{
+  "sha256": "82b41ceda501c02a430f7ee536f55481aa07ec54cf25fe2934aa0fc4f7362f78",
+  "source": "Validation-selected TTM-A R2 Full parent, v5, calendar133, no auxiliary head",
+  "purpose": "Exact initial parent of the raw/raw control; used only when active Full weights are absent"
+}

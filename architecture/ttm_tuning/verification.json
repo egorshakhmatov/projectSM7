@@ -1,0 +1,36 @@
+{
+  "dataset_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+  "selection_sha256": "e55d090b586fb5ca7b47c78a0124a041065e47b18305e707d7b49d716d4f30db",
+  "families": {
+    "ttm_r2_linear": {
+      "offline_restore_without_download": true,
+      "no_parent_weight_dependency": true,
+      "cpu_gpu_max_difference_seconds": 1.1622905731201172e-05,
+      "test_metrics_recomputed": true,
+      "published_model_unchanged": true,
+      "validation_selection_verified": true,
+      "validation_error_guard_passed": true,
+      "candidate_state_sha256": "789d48105364a8a61e18cdcda6c320453266b1294c2ad09cd3a311a9d97bae69"
+    },
+    "ttm_r2_full": {
+      "offline_restore_without_download": true,
+      "no_parent_weight_dependency": true,
+      "cpu_gpu_max_difference_seconds": 7.152557373046875e-06,
+      "test_metrics_recomputed": true,
+      "published_model_unchanged": true,
+      "validation_selection_verified": true,
+      "validation_error_guard_passed": true,
+      "candidate_state_sha256": "82b41ceda501c02a430f7ee536f55481aa07ec54cf25fe2934aa0fc4f7362f78"
+    }
+  },
+  "common_test_examples": 6112,
+  "source_sha256": {
+    "experiment.py": "67cf306949da6bab50141671d680a538fd0c53d1b94d6c6bd0946ffc1d729262",
+    "methods.py": "6de9dcf4c4615602bc86467a978a53206c6c362e789ea29412e3298606474816",
+    "predict.py": "992600c76bc7f98868ff8a5758e9e4d3a3bb0f52d73c0a496a20a779352b7b54",
+    "report.py": "d6f183c1ace985d2ef4045ee42c690574fae6ad537cd3ea88c26678809062da7",
+    "verify.py": "225da72f642eb742e564e69e7ccb6a0afb07773974c40d774490c0a1bad9469d",
+    "__init__.py": "a9d970e1235abdf58664c5dfebf45ffb78b3ffc21d638ec117a10d75cff5ce8c"
+  },
+  "tests": "111 unittest tests passed; offline artifact verification also passed"
+}

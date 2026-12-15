@@ -1,0 +1,57 @@
+{
+  "dataset_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+  "protected_files": {
+    "data-project\\prepare_data.py": "c24a73ec57c03ff3002be205059320e95e2b81803c92664b7c185aed028ff8d4",
+    "data-project\\provenance.json": "74103dce1294fe888fb9712005fc28756b7cd7f81affe6888e941e68db1da0f7",
+    "data-project\\README.md": "b8a608925415f517cafb900eba106c65ccfca341918eb0b243817b265501c4e9",
+    "data-project\\traffic_delays.csv": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+    "data-project\\scenarios\\build_dataset.py": "b2a6e8279f27579c7b08c669338ab0d05a42f4804423f457ffb6d94a37f635c8",
+    "data-project\\scenarios\\calibration.json": "0587c77965f39871997ccf50316da9f49087fd9632246f9f0c9e22463642e70e",
+    "data-project\\scenarios\\integration_verification.json": "4f49fa872def14d33bad328c1f995cdcd336c860d358073144179512b37d0249",
+    "data-project\\scenarios\\README.md": "bb3f804579a05dda4650bf923f75a9aace4966539f2d764667742a40f6806ea7",
+    "data-project\\scenarios\\scenario_report.json": "ec2caf2d0c62dab1277ed238e228ea4dfbd20e1573d61284fb9a8e6696c1b4b3",
+    "data-project\\scenarios\\verification.json": "a0ec4bd82f9c82a30692fe2c425b9e312f46fa519f86fc5bceada547be088b8c",
+    "data-project\\scenarios\\pems\\profile.py": "8d41183fa7c90c8eccb3ed35287664fb566cb8b5afb72b9e9064a7de3735264b",
+    "data-project\\scenarios\\pems\\README.md": "97fbaec725fd18f3358d99404cc8e1f1a1801161b8374c84694a2b8741bafe3d",
+    "data-project\\scenarios\\pems\\weekly.json": "7a6938b3ad15a14e8ab5ea03f6077e9d414f2fb3fb97e3b9c517b37217e53cb3",
+    "data-project\\scenarios\\profiles\\directional_profiles.json": "d402fb61960ac27d56702f57ce63fc4f7ea4b0190dc26cbd233c2d8da531a88f",
+    "architecture\\models\\best.pt": "7d644a158cebb70fb80c0baa4025ba14ca375638e7527b9198937b8ec3b1b501",
+    "architecture\\models\\metadata.json": "f26378a88c22a5399e85904f2648be058ef98494dd92215bec640e97c8675142",
+    "architecture\\models\\arima\\best.pt": "59b2b2b23b0acdcbabf66b76c37dfcea5b7f92fe326bb448163099e69ee06549",
+    "architecture\\models\\arima\\metadata.json": "5f5f9d6def9662b9c16ecd1bb5b99e653f13fcc70ab0214153a2f8c1bcfed232",
+    "architecture\\models\\ttm_r2_linear\\best.pt": "92a2bd0a2d59136eec6e9e300554714514833fe0fa87cfc04b2dc601b1b797df",
+    "architecture\\models\\ttm_r2_linear\\metadata.json": "9d72300d88f5c1b79a4707167f0e714eea71de5a4ba09a460fce33bf3fce8e1d",
+    "architecture\\models\\ttm_r2_full\\best.pt": "d586144fb92ab7738f092d39e093729d949414a501b9a7689c8e1c334506d3bd",
+    "architecture\\models\\ttm_r2_full\\metadata.json": "2e4be3ea174ca3e33f5ecb364233c4d3ce41311e361188dc8def0491e6fc7f51",
+    "architecture\\ttm_tuning\\selection.json": "e55d090b586fb5ca7b47c78a0124a041065e47b18305e707d7b49d716d4f30db",
+    "architecture\\ttm_tuning\\results\\ttm_r2_linear\\combined\\best_state.pt": "789d48105364a8a61e18cdcda6c320453266b1294c2ad09cd3a311a9d97bae69",
+    "architecture\\ttm_tuning\\results\\ttm_r2_full\\combined\\best_state.pt": "82b41ceda501c02a430f7ee536f55481aa07ec54cf25fe2934aa0fc4f7362f78"
+  },
+  "alpha": 0.25,
+  "seed": 42,
+  "horizon_days": 30,
+  "split": "70/15/15",
+  "common_history": 1536,
+  "modes": [
+    "raw",
+    "duplicate",
+    "ema"
+  ],
+  "initialization": "Warm start: published GRU/ARIMA and latest validation-selected tuned TTM weights; reset optimizer",
+  "filter": "EMA with adjust=False; seed first real point; reset at each history window; no future inputs",
+  "labels": "Original unfiltered t+30d delays",
+  "selection": "validation accuracy, regret, MSE; parent epoch 0 eligible",
+  "validation_mae_and_regret_guard_multiplier": 1.1,
+  "linear_and_gru_budget": {
+    "max_epochs": 15,
+    "patience": 4
+  },
+  "full_budget": {
+    "max_epochs": 10,
+    "patience": 3,
+    "batch_size": 64
+  },
+  "arima": "Two independently fitted ARIMA branches, orders by validation MSE, blend by validation accuracy",
+  "test_used_for_selection": false,
+  "caveat": "Exploratory: test has already been viewed in earlier work."
+}

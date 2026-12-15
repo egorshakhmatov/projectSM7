@@ -1,0 +1,54 @@
+{
+  "dataset_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+  "seed": 42,
+  "horizon_days": 30,
+  "context": 1536,
+  "split": "70/15/15",
+  "selection": "validation accuracy, regret, MSE; parent eligible",
+  "maximum_mae_and_regret_multiplier": 1.1,
+  "temperature_minutes": 0.1,
+  "initialization": "warm start: current v5 family-specific published checkpoint; optimizer reset",
+  "validation_fp32": true,
+  "recipes": [
+    {
+      "name": "continue_mse",
+      "interactions": false,
+      "choice_weight": 0.0,
+      "conservative": false
+    },
+    {
+      "name": "choice_loss",
+      "interactions": false,
+      "choice_weight": 0.02,
+      "conservative": false
+    },
+    {
+      "name": "calendar_interactions",
+      "interactions": true,
+      "choice_weight": 0.0,
+      "conservative": false
+    },
+    {
+      "name": "combined",
+      "interactions": true,
+      "choice_weight": 0.02,
+      "conservative": false
+    },
+    {
+      "name": "combined_conservative",
+      "interactions": true,
+      "choice_weight": 0.02,
+      "conservative": true
+    }
+  ],
+  "linear_budget": {
+    "max_epochs": 15,
+    "patience": 4
+  },
+  "full_budget": {
+    "max_epochs": 10,
+    "patience": 3
+  },
+  "test_used_for_selection": false,
+  "caveat": "The old test has already been viewed; this is exploratory, not an untouched holdout."
+}

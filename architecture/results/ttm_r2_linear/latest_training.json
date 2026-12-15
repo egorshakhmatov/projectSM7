@@ -1,12 +1,12 @@
 {
   "model_name": "ttm_r2_linear",
-  "run_id": "20261215T090412Z-c2609dc2",
-  "best_epoch": 17,
-  "validation_mse": 0.05063086351247433,
-  "epochs": 22,
-  "seconds": 38.34,
+  "run_id": "20261215T110517Z-c391df03",
+  "best_epoch": 18,
+  "validation_mse": 0.055195004854066594,
+  "epochs": 23,
+  "seconds": 39.69,
   "model_directory": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\models\\ttm_r2_linear",
-  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_linear\\runs\\20261215T090412Z-c2609dc2\\training_history.json",
-  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_linear\\runs\\20261215T090412Z-c2609dc2\\learning_curve.png",
+  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_linear\\runs\\20261215T110517Z-c391df03\\training_history.json",
+  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_linear\\runs\\20261215T110517Z-c391df03\\learning_curve.png",
   "test_used_for_selection": false
 }

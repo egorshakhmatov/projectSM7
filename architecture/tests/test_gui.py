@@ -90,7 +90,7 @@ class EvaluationWindowChecks(unittest.TestCase):
 
     def test_evaluate_button_delivers_table_on_main_thread(self):
         for group in self.report['groups'].values():
-            for name in ('arima','ttm_r2_linear','ttm_r2_full','ttm_r3_linear','ttm_r3_full'):
+            for name in ('arima','ttm_r2_linear','ttm_r2_full'):
                 group[name] = copy.deepcopy(group['gru'])
         callback_threads = []
         original = self.app.show_evaluation
@@ -105,7 +105,7 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(callback_threads, [threading.main_thread()])
         self.assertEqual(self.app.tabs.select(), str(self.app.metrics_tab))
         self.assertEqual(self.table_values()[4][1], '55,93')
-        self.assertEqual(self.app.metrics_table['columns'], ('metric','gru','arima','ttm_r2_linear','ttm_r2_full','ttm_r3_linear','ttm_r3_full','baseline'))
+        self.assertEqual(self.app.metrics_table['columns'], ('metric','gru','arima','ttm_r2_linear','ttm_r2_full','baseline'))
         self.assertEqual(self.table_values()[1][-1], '10,22')
         self.assertEqual(self.app.metrics_table.heading('baseline', 'text'), 'Baseline')
         self.assertTrue(all(not button.instate(['disabled']) for button in self.app.actions))

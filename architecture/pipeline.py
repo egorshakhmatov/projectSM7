@@ -35,7 +35,7 @@ from prepare_data import PROJECT_TZ, DELAYS, COUNTS, csv_digest, load_data, load
 TRAIN_LOCK = threading.Lock()
 
 
-def configuration(model_name='gru'):
+def configuration(model_name='gru', *, legacy=False):
     config = json.loads((ROOT / 'config.json').read_text(encoding='utf-8'))
     expected_model = dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
                           bidirectional=False, bias=True, dropout=0, batch_first=True,
@@ -61,14 +61,21 @@ def configuration(model_name='gru'):
     if model_name in TTM_NAMES:
         linear = model_name.endswith('_linear')
         config['training'].update(trainable=MODEL_SPECS[model_name]['trainable'],
-                                  batch_size=(512 if '_r2_' in model_name else 256) if linear else (128 if '_r2_' in model_name else 32),
+                                  batch_size=512 if linear else 128,
                                   learning_rate=0.0005 if linear else 0.00002,
                                   head_learning_rate=0.0005, max_epochs=30, early_stopping_patience=5)
+    if model_name=='ttm_r2_full' and not legacy:
+        from ttm_full_runtime.rules import MODEL,TRAINING
+        config['model'].update(MODEL)
+        config['training'].update(TRAINING)
     return config
 
 
-def create_forecaster(name, *, pretrained=True):
+def create_forecaster(name, *, pretrained=True, legacy=False):
     """Desktop models include the calendar head. Legacy experiments use the bare network."""
+    if name=='ttm_r2_full' and not legacy:
+        from ttm_full_runtime.model import RawViewsTTM,FullForecaster
+        return FullForecaster(RawViewsTTM(MODEL_SPECS[name],pretrained=pretrained))
     model = create_model(name, pretrained=pretrained)
     return CalendarForecaster(model, linear=name in TTM_NAMES) if name != 'arima' else model
 
@@ -123,13 +130,18 @@ def load_model(directory=None, model_name='gru'):
     content = weights.read_bytes()
     if metadata.get('weights_sha256') != hashlib.sha256(content).hexdigest():
         raise ValueError('Контрольная сумма весов не совпала с метаданными.')
+    legacy=False
+    if model_name=='ttm_r2_full' and metadata.get('model')!=config['model']:
+        previous=configuration(model_name,legacy=True)
+        if metadata.get('input')==previous['input'] and metadata.get('model')==previous['model']:
+            config,legacy=previous,True
     if metadata.get('artifact_version') != 1 or metadata.get('input') != config['input'] or metadata.get('model') != config['model']:
         raise ValueError('Несовместимые настройки сохранённой модели.')
     import io
     payload = torch.load(io.BytesIO(content), map_location='cpu', weights_only=True)
     if payload.get('metadata') != {k: v for k, v in metadata.items() if k != 'weights_sha256'}:
         raise ValueError('Веса и метаданные относятся к разным запускам.')
-    model = create_forecaster(model_name, pretrained=False).cpu()
+    model = create_forecaster(model_name, pretrained=False,legacy=legacy).cpu()
     model.load_state_dict(payload['state_dict'], strict=True)
     if any(not torch.isfinite(value).all() for value in model.state_dict().values()):
         raise ValueError('Веса содержат неконечные значения.')
@@ -194,6 +206,9 @@ def train(progress=None, cancel=None, output_directory=None, model_name='gru'):
             with FileLock(str(ROOT / '.runtime' / 'training.lock'), timeout=0):
                 if model_name == 'arima':
                     return _train_arima(progress, cancel, output_directory)
+                if model_name=='ttm_r2_full':
+                    from ttm_full_runtime.training import train_full
+                    return train_full(progress,cancel,output_directory)
                 with tempfile.TemporaryDirectory(dir=ROOT / '.runtime', prefix='linear-features-',
                                                  ignore_cleanup_errors=True) as cache_directory:
                     return _train(progress, cancel, output_directory, model_name, Path(cache_directory))
@@ -361,7 +376,7 @@ def forecast_array(model, histories, batch_size=512, *, origins=None):
     # Large contexts need small inference batches too, particularly on CPU.
     backbone = model.backbone if isinstance(model, CalendarForecaster) else model
     if hasattr(backbone, 'window_size'):
-        batch_size = min(batch_size, 64 if backbone.window_size == 3072 else 128)
+        batch_size = min(batch_size, 128)
     timed = isinstance(model, CalendarForecaster)
     if timed and (origins is None or len(origins) != len(histories)):
         raise ValueError('Укажите время последнего наблюдения каждого окна нейросети.')

@@ -8,8 +8,7 @@ from forecast_contract import WINDOW, HORIZON, MODEL_WINDOWS
 MODEL_NAMES = tuple(MODEL_WINDOWS)
 TTM_NAMES = tuple(name for name in MODEL_NAMES if name.startswith('ttm_'))
 MODEL_LABELS = {name: name.upper() for name in MODEL_NAMES}
-MODEL_LABELS.update(ttm_r2_linear='TTM-A R2 Linear', ttm_r2_full='TTM-A R2 Full',
-                    ttm_r3_linear='TTM R3 Linear', ttm_r3_full='TTM R3 Full')
+MODEL_LABELS.update(ttm_r2_linear='TTM-A R2 Linear', ttm_r2_full='TTM-A R2 Full')
 MODEL_LABELS['baseline'] = 'Baseline'
 MODEL_SPECS = {
     'gru': dict(type='GRU', input_size=3, hidden_size=32, num_layers=1,
@@ -23,7 +22,7 @@ MODEL_SPECS = {
 
 
 for name in TTM_NAMES:
-    key = 'r2_1536' if '_r2_' in name else 'r3_3072'
+    key = 'r2_1536'
     checkpoint = CHECKPOINTS[key]
     MODEL_SPECS[name] = dict(type='TinyTimeMixer', checkpoint_key=key,
                             repository=checkpoint['repository'], revision=checkpoint['revision'],

@@ -42,7 +42,7 @@ class LearningCurveChecks(unittest.TestCase):
             self.fixture(root)
             curves,errors=load_curves(root)
             self.assertEqual(set(curves),{'gru'})
-            self.assertEqual(set(errors),{'ttm_r2_linear','ttm_r2_full','ttm_r3_linear','ttm_r3_full'})
+            self.assertEqual(set(errors),{'ttm_r2_linear','ttm_r2_full'})
             self.assertEqual(curves['gru'].run_id,'published')
             self.assertEqual(curves['gru'].best_epoch,2)
             self.assertEqual(curves['gru'].stop,'ранняя остановка')

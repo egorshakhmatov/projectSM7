@@ -1,4 +1,4 @@
-"""IBM R2/R3 encoders and decoders with a direct t+30-day linear readout.
+"""IBM R2 encoder and decoder with a direct t+30-day linear readout.
 
 The upstream forecasting and quantile heads target 720 steps and are excluded.
 Only real, complete contexts are accepted. No history padding or resampling.

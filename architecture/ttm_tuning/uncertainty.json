@@ -1,0 +1,26 @@
+{
+  "ttm_r2_linear": {
+    "block": "contiguous 7-day moving blocks of target dates in UTC-06:00",
+    "block_days": 7,
+    "days": 64,
+    "bootstrap_repetitions": 2000,
+    "delta_percentage_points": 3.87761780104712,
+    "interval_95_percentage_points": [
+      2.815755208333333,
+      5.637518190870097
+    ],
+    "interpretation": "Descriptive paired moving-block bootstrap; no multiple-search correction or independent-holdout claim."
+  },
+  "ttm_r2_full": {
+    "block": "contiguous 7-day moving blocks of target dates in UTC-06:00",
+    "block_days": 7,
+    "days": 64,
+    "bootstrap_repetitions": 2000,
+    "delta_percentage_points": 3.5831151832460733,
+    "interval_95_percentage_points": [
+      2.2945149739583335,
+      5.224609375
+    ],
+    "interpretation": "Descriptive paired moving-block bootstrap; no multiple-search correction or independent-holdout claim."
+  }
+}
