@@ -1,6 +1,6 @@
 {
   "seed": 20261205,
-  "scenario_version": 4,
+  "scenario_version": 5,
   "random_streams": {
     "days": [
       0
@@ -2636,7 +2636,7 @@
     },
     {
       "start": "2024-02-28T11:15:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 105,
       "recovery_time_constant_minutes": 84.75
     },
@@ -2648,13 +2648,13 @@
     },
     {
       "start": "2024-03-13T13:45:00-06:00",
-      "direction": "B",
+      "direction": "C",
       "clearance_minutes": 75,
       "recovery_time_constant_minutes": 52.56
     },
     {
       "start": "2024-03-22T02:45:00-06:00",
-      "direction": "B",
+      "direction": "C",
       "clearance_minutes": 45,
       "recovery_time_constant_minutes": 105.22
     },
@@ -2666,7 +2666,7 @@
     },
     {
       "start": "2024-03-30T03:00:00-06:00",
-      "direction": "A",
+      "direction": "B",
       "clearance_minutes": 120,
       "recovery_time_constant_minutes": 46.34
     },
@@ -2702,7 +2702,7 @@
     },
     {
       "start": "2024-05-25T19:15:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 255,
       "recovery_time_constant_minutes": 71.83
     },
@@ -2720,7 +2720,7 @@
     },
     {
       "start": "2024-06-13T14:30:00-06:00",
-      "direction": "B",
+      "direction": "C",
       "clearance_minutes": 60,
       "recovery_time_constant_minutes": 54.29
     },
@@ -2732,7 +2732,7 @@
     },
     {
       "start": "2024-06-22T12:30:00-06:00",
-      "direction": "C",
+      "direction": "B",
       "clearance_minutes": 90,
       "recovery_time_constant_minutes": 43.77
     },
@@ -2744,7 +2744,7 @@
     },
     {
       "start": "2024-07-12T13:00:00-06:00",
-      "direction": "A",
+      "direction": "B",
       "clearance_minutes": 75,
       "recovery_time_constant_minutes": 64.93
     },
@@ -2774,7 +2774,7 @@
     },
     {
       "start": "2024-08-24T16:00:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 90,
       "recovery_time_constant_minutes": 111.5
     },
@@ -2816,7 +2816,7 @@
     },
     {
       "start": "2024-10-22T08:30:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 165,
       "recovery_time_constant_minutes": 111.14
     },
@@ -2828,7 +2828,7 @@
     },
     {
       "start": "2024-11-01T11:45:00-06:00",
-      "direction": "B",
+      "direction": "C",
       "clearance_minutes": 105,
       "recovery_time_constant_minutes": 74.93
     },
@@ -2870,7 +2870,7 @@
     },
     {
       "start": "2024-12-29T16:30:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 45,
       "recovery_time_constant_minutes": 94.27
     },
@@ -2894,7 +2894,7 @@
     },
     {
       "start": "2025-02-10T10:00:00-06:00",
-      "direction": "C",
+      "direction": "B",
       "clearance_minutes": 60,
       "recovery_time_constant_minutes": 118.57
     },
@@ -2912,7 +2912,7 @@
     },
     {
       "start": "2025-02-24T07:00:00-06:00",
-      "direction": "B",
+      "direction": "A",
       "clearance_minutes": 255,
       "recovery_time_constant_minutes": 115.71
     },
@@ -2990,7 +2990,7 @@
     },
     {
       "start": "2025-07-04T04:30:00-06:00",
-      "direction": "A",
+      "direction": "B",
       "clearance_minutes": 75,
       "recovery_time_constant_minutes": 77.19
     },
@@ -3050,13 +3050,13 @@
     },
     {
       "start": "2025-11-06T16:00:00-06:00",
-      "direction": "C",
+      "direction": "B",
       "clearance_minutes": 90,
       "recovery_time_constant_minutes": 71.06
     },
     {
       "start": "2025-12-18T14:00:00-06:00",
-      "direction": "A",
+      "direction": "B",
       "clearance_minutes": 60,
       "recovery_time_constant_minutes": 89.91
     },
@@ -3076,10 +3076,14 @@
   "balanced_days": 11,
   "unequal_days": 721,
   "balanced_day_probability": 0.02,
+  "directional_profile_version": 1,
+  "directional_profile_sha256_lf": "d402fb61960ac27d56702f57ce63fc4f7ea4b0190dc26cbd233c2d8da531a88f",
+  "directional_profile_basis": "Explicit scenario assumptions, not measured road profiles and not selected against model accuracy",
+  "daily_direction_log_std": 0.04,
   "unequal_day_minimum_weight_ratio": 1.8,
   "near_uniform_flow_ratio_threshold": 1.15,
-  "near_uniform_flow_quarter_hours": 943,
-  "near_uniform_flow_fraction": 0.013437642498860008,
+  "near_uniform_flow_quarter_hours": 869,
+  "near_uniform_flow_fraction": 0.012383150934792522,
   "season_equivalent_quarter_hours": {
     "winter": 17410.219086021505,
     "spring": 17573.780913978495,

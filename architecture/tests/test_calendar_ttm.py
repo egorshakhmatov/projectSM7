@@ -19,6 +19,21 @@ def fields(t):
 
 
 class CalendarChecks(unittest.TestCase):
+    def test_civil_clock_tracks_both_dst_transitions_without_changing_horizon(self):
+        import math
+        for target,hour,minute,dst in (
+            ('2024-03-10T01:45:00-06:00',1,45,0),
+            ('2024-03-10T02:00:00-06:00',3,0,1),
+            ('2024-11-03T00:45:00-06:00',1,45,1),
+            ('2024-11-03T01:00:00-06:00',1,0,0),
+        ):
+            origin=datetime.fromisoformat(target)-timedelta(days=30)
+            x=fields(origin)
+            self.assertEqual(x['civil_is_dst'],dst)
+            phase=math.tau*(hour*60+minute)/1440
+            self.assertAlmostEqual(x['civil_day_1_sin'],math.sin(phase))
+            self.assertAlmostEqual(x['civil_day_1_cos'],math.cos(phase))
+
     def test_calendar_matches_every_dataset_day(self):
         rows = pipeline.load_data()
         for row in rows:
@@ -49,21 +64,21 @@ class CalendarChecks(unittest.TestCase):
 
     def test_calendar_contract_matches_across_neural_models(self):
         gru = pipeline.configuration('gru')
-        self.assertEqual(len(gru['input']['calendar']['features']), 25)
+        self.assertEqual(len(gru['input']['calendar']['features']), 45)
         for name in TTM_NAMES:
             self.assertEqual(gru['input']['calendar'], pipeline.configuration(name)['input']['calendar'])
             self.assertEqual(pipeline.configuration(name)['input']['window_size'], MODEL_WINDOWS[name])
         self.assertNotIn('calendar', pipeline.configuration('arima')['input'])
         gru['input']['calendar']['features'].clear()
-        self.assertEqual(len(pipeline.configuration('gru')['input']['calendar']['features']), 25)
-        self.assertEqual(sum(p.numel() for p in pipeline.create_forecaster('gru').parameters()), 7545)
+        self.assertEqual(len(pipeline.configuration('gru')['input']['calendar']['features']), 45)
+        self.assertEqual(sum(p.numel() for p in pipeline.create_forecaster('gru').parameters()), 8505)
 
     def test_initial_forecast_and_calendar_gradients(self):
         times = ['2025-07-04T08:15:00-06:00', '2025-01-02T18:15:00-06:00']
         x = torch.linspace(.1, .6, 52).reshape(1,52,1).expand(2,52,3)
         for name in ('gru', *TTM_NAMES):
             x = torch.linspace(.1, .6, MODEL_WINDOWS[name]).reshape(1, MODEL_WINDOWS[name], 1).expand(2, MODEL_WINDOWS[name], 3)
-            model = pipeline.create_forecaster(name).eval()
+            model = pipeline.create_forecaster(name,pretrained=False).eval()
             prediction = model(x, calendar_tensor(times))
             torch.testing.assert_close(prediction, model.backbone(x))
             prediction.sum().backward()

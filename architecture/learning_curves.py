@@ -26,6 +26,7 @@ class LearningCurve:
     validation: tuple
     best_epoch: int
     stop: str
+    selection: str = 'mse'
 
 
 def _json(path):
@@ -42,6 +43,8 @@ def load_curve(name, root=ROOT):
     if name != 'gru':
         models, results = models / name, results / name
     metadata = _json(models / 'metadata.json')
+    settings=metadata.get('training',{})
+    accuracy=settings.get('checkpoint_selection')=='validation_accuracy_regret_mse_guard_v1'
     run = metadata['run_id']
     if not isinstance(run, str) or not re.fullmatch(r'[A-Za-z0-9_-]+', run):
         raise ValueError('Некорректный идентификатор обучения.')
@@ -52,7 +55,8 @@ def load_curve(name, root=ROOT):
     if not isinstance(rows, list) or not rows:
         raise ValueError('Нет сохранённых эпох обучения.')
     epochs = tuple(row['epoch'] for row in rows)
-    if any(type(epoch) is not int for epoch in epochs) or epochs != tuple(range(1, len(rows)+1)):
+    start=0 if accuracy and epochs[0]==0 else 1
+    if any(type(epoch) is not int for epoch in epochs) or epochs != tuple(range(start, start+len(rows))):
         raise ValueError('Нарушена последовательность эпох.')
     def loss(key):
         values = tuple(float(row[key]) for row in rows)
@@ -61,27 +65,39 @@ def load_curve(name, root=ROOT):
         return values
     train, validation = loss('train_mse'), loss('validation_mse')
     best = metadata['best_epoch']
-    if type(best) is not int or best != min(epochs, key=lambda i: validation[i-1]):
+    if accuracy:
+        eligible_rows=[row for row in rows if row.get('eligible',False)]
+        if not eligible_rows:
+            raise ValueError('Нет допустимых эпох по validation.')
+        for row in rows:
+            if not (0<=float(row['validation_accuracy'])<=1 and math.isfinite(float(row['validation_regret_seconds'])) and row['validation_regret_seconds']>=0):
+                raise ValueError('Некорректные показатели выбора.')
+        expected=max(eligible_rows,key=lambda row:(row['validation_accuracy'],-row['validation_regret_seconds'],-row['validation_mse']))['epoch']
+    else:
+        expected=min(epochs,key=lambda i:validation[epochs.index(i)])
+    if type(best) is not int or best!=expected:
         raise ValueError('Лучшая эпоха в метаданных не совпадает с журналом.')
-    if not math.isclose(float(metadata['validation_mse']), validation[best-1], rel_tol=1e-9, abs_tol=1e-12):
+    if not math.isclose(float(metadata['validation_mse']), validation[epochs.index(best)], rel_tol=1e-9, abs_tol=1e-12):
         raise ValueError('Ошибка сохранённой модели не совпадает с журналом.')
     # Verify the completed-run summary when available. Its paths may be
     # absolute paths on another PC, so only use the relative run directory.
     summary_path = directory / 'training_summary.json'
+    summary={}
     if summary_path.is_file():
         summary = _json(summary_path)
         if (summary['run_id'] != run or summary['model_name'] != name or
-                summary['epochs'] != len(epochs) or summary['best_epoch'] != best):
+                summary['epochs'] != epochs[-1] or summary['best_epoch'] != best):
             raise ValueError('Журнал и итог обучения не совпадают.')
-    settings = metadata.get('training', {})
     patience, limit = settings.get('early_stopping_patience'), settings.get('max_epochs')
-    if isinstance(patience,int) and patience > 0 and len(epochs)-best >= patience:
+    if isinstance(patience,int) and patience > 0 and epochs[-1]-best >= patience:
         stop = 'ранняя остановка'
-    elif isinstance(limit,int) and len(epochs) == limit:
+    elif isinstance(limit,int) and epochs[-1] == limit:
         stop = 'достигнут максимум эпох'
     else:
         stop = 'обучение завершено'
-    return LearningCurve(run, epochs, train, validation, best, stop)
+    if accuracy and summary.get('stop_reason') in ('ранняя остановка','достигнут максимум эпох'):
+        stop=summary['stop_reason']
+    return LearningCurve(run, epochs, train, validation, best, stop,'accuracy' if accuracy else 'mse')
 
 
 def load_curves(root=ROOT):
@@ -133,6 +149,7 @@ def learning_curves_figure(curves, errors=None, unit=UNITS[0], *, figure=None):
             continue
         train, validation = loss_values(curve,unit)
         best = curve.best_epoch
+        index=curve.epochs.index(best)
         axis.plot(curve.epochs,train, color=TRAIN_COLOR, marker='o', markersize=3.4,
                   linewidth=1.9, label='Train (обучение)')
         axis.plot(curve.epochs,validation, color=VALID_COLOR, marker='o', markersize=3.4,
@@ -140,18 +157,19 @@ def learning_curves_figure(curves, errors=None, unit=UNITS[0], *, figure=None):
         if best < len(curve.epochs):
             axis.axvspan(best, curve.epochs[-1], color=BEST_COLOR, alpha=.06)
         axis.axvline(best,color=BEST_COLOR,linestyle=':',linewidth=1.8,label='Лучшие веса')
-        axis.scatter([best],[validation[best-1]],color=BEST_COLOR,marker='D',s=50,zorder=5)
+        axis.scatter([best],[validation[index]],color=BEST_COLOR,marker='D',s=50,zorder=5)
         axis.set(xlabel='Эпоха', ylabel=unit)
         axis.xaxis.set_major_locator(MaxNLocator(integer=True,nbins=15))
-        axis.set_xlim(.75,max(1.25,curve.epochs[-1]+.25))
+        axis.set_xlim(-.25 if curve.epochs[0]==0 else .75,max(1.25,curve.epochs[-1]+.25))
         axis.grid(alpha=.22)
         axis.spines[['top','right']].set_visible(False)
         axis.legend(loc='upper right',fontsize=8,framealpha=.92,ncol=3)
-        best_value, last_value = validation[best-1], validation[-1]
-        text = f'Validation  ·  минимум {_number(best_value, unit)}  ·  последняя {_number(last_value, unit)}'
+        best_value, last_value = validation[index], validation[-1]
+        label='веса по верному выбору' if curve.selection=='accuracy' else 'минимум'
+        text = f'Validation  ·  {label} {_number(best_value, unit)}  ·  последняя {_number(last_value, unit)}'
         if best_value > 0:
             text += f'  ({(last_value/best_value-1)*100:+.1f}%)'
-        axis.set_title(f'Лучшая эпоха {best} из {len(curve.epochs)} · {curve.stop}\n'
+        axis.set_title(f'Лучшая эпоха {best} из {curve.epochs[-1]} · {curve.stop}\n'
                        + text.replace('.',','), loc='right', fontsize=9, color='#314b60')
     return figure
 
@@ -161,11 +179,14 @@ GUIDE = (
     'а validation растёт или устойчиво перестаёт улучшаться, это сигнал возможного переобучения. '
     'Если обе ошибки велики и почти не уменьшаются, возможны недообучение или ограничение данных. '
     'Для подтверждения нужны ориентир качества и дополнительные сравнения. '
-    'Лучшая эпоха выбрана по минимуму validation; модель использует именно эти веса.'
+    'GRU и Linear выбирают минимум ошибки validation. Full выбирает долю верных направлений с ограничением '
+    'ошибки и лишней задержки, поэтому её лучшая эпоха может отличаться от минимума MSE. '
+    'Эпоха 0, если есть, показывает начальные веса.'
 )
 DETAIL = (
     'Эпоха — один проход по train. Train усредняется по пакетам во время обновления весов; '
     'validation считается после эпохи без обновления весов. Dropout и различие временных периодов влияют на разрыв кривых. '
+    'Для точки 0 обе ошибки считаются без обновлений весов. '
     'RMSE = √MSE × 60 секунд; это не MAE. Оси Y настроены отдельно. Test здесь не используется. '
     'У ARIMA подбор порядка, у Baseline нет обучения по эпохам.'
 )

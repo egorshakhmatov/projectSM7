@@ -1,12 +1,15 @@
 {
   "model_name": "ttm_r2_full",
-  "run_id": "20261215T090443Z-22cda8b5",
-  "best_epoch": 1,
-  "validation_mse": 0.05099118673247718,
-  "epochs": 6,
-  "seconds": 129.81,
+  "run_id": "20261215T170147Z-full-raw-views",
+  "best_epoch": 9,
+  "validation_mse": 0.0539744597483434,
+  "validation_accuracy": 0.6620847651775487,
+  "epochs": 12,
+  "seconds": 385.53,
   "model_directory": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\models\\ttm_r2_full",
-  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_full\\runs\\20261215T090443Z-22cda8b5\\training_history.json",
-  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_full\\runs\\20261215T090443Z-22cda8b5\\learning_curve.png",
-  "test_used_for_selection": false
+  "history": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_full\\runs\\20261215T170147Z-full-raw-views\\training_history.json",
+  "learning_curve": "C:\\Users\\shakh\\OneDrive\\Desktop\\Проекты СМ7\\projectSM7\\architecture\\results\\ttm_r2_full\\runs\\20261215T170147Z-full-raw-views\\learning_curve.png",
+  "test_used_for_selection": false,
+  "imported_from": "identity_seed42",
+  "stop_reason": "ранняя остановка"
 }

@@ -37,7 +37,7 @@ class ComparisonModelChecks(unittest.TestCase):
         torch.set_num_threads(2)
         for name in ('gru', *TTM_NAMES):
             with self.subTest(model=name):
-                model = create_model(name)
+                model = create_model(name,pretrained=False)
                 x = torch.rand(1, MODEL_WINDOWS[name], 3)
                 predictions = model(x)
                 predictions.square().mean().backward()
@@ -50,7 +50,7 @@ class ComparisonModelChecks(unittest.TestCase):
     def test_linear_freezes_ibm_and_full_updates_ibm(self):
         for name in TTM_NAMES:
             with self.subTest(model=name):
-                model = create_model(name)
+                model = create_model(name,pretrained=False)
                 x = torch.rand(1, MODEL_WINDOWS[name], 3)
                 before = next(model.encoder.parameters()).detach().clone()
                 optimizer = torch.optim.Adam((p for p in model.parameters() if p.requires_grad), lr=.0001)
@@ -71,7 +71,7 @@ class ComparisonModelChecks(unittest.TestCase):
         for name in TTM_NAMES:
             with self.subTest(model=name):
                 x = torch.rand(1, MODEL_WINDOWS[name], 3)
-                model = create_model(name).eval()
+                model = create_model(name,pretrained=False).eval()
                 with torch.no_grad():
                     torch.testing.assert_close(model(x), x.mean(1))
                     model.head.weight.normal_(std=.001)
@@ -81,6 +81,10 @@ class ComparisonModelChecks(unittest.TestCase):
 
     def test_all_new_models_train_without_test_and_roundtrip(self):
         original_configuration = pipeline.configuration
+        original_factory = pipeline.create_forecaster
+        def offline_factory(name='gru', **kwargs):
+            kwargs['pretrained'] = False
+            return original_factory(name, **kwargs)
         def config(name='gru'):
             result = original_configuration(name)
             result['training']['max_epochs'] = 1
@@ -92,7 +96,7 @@ class ComparisonModelChecks(unittest.TestCase):
             times = ['2025-01-01T10:00:00-06:00']*count
             samples = (x, y) if name == 'arima' else (x, y, times)
             with self.subTest(model=name), tempfile.TemporaryDirectory() as directory:
-                with patch.object(pipeline, 'configuration', side_effect=config), patch.object(pipeline, 'load_split', return_value=samples) as loader:
+                with patch.object(pipeline, 'configuration', side_effect=config), patch.object(pipeline, 'create_forecaster', side_effect=offline_factory), patch.object(pipeline, 'load_split', return_value=samples) as loader:
                     summary = pipeline.train(output_directory=directory, model_name=name)
                 self.assertEqual([call.args[0] for call in loader.call_args_list], ['train', 'validation'])
                 self.assertFalse(summary['test_used_for_selection'])

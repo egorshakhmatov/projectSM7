@@ -2,30 +2,31 @@
   "schema_version": 2,
   "dataset_kind": "unified_calibrated_scenario",
   "rows": 70176,
-  "scenario_version": 4,
-  "builder_sha256_lf": "dddffef4f36aaed105c79b7f70dea1df4479d2b4008931a5db57fa7d50717efe",
-  "csv_sha256_lf": "5f7c953004c3ed651156c7c8969ec82bc3223ac44e14b4c5de3a4f8c7a7443a8",
+  "scenario_version": 5,
+  "builder_sha256_lf": "94eb1437165938948fdbc2712b9be3577e2ea94d3be4e18a1fd3147edc4d641b",
+  "directional_profile_sha256_lf": "d402fb61960ac27d56702f57ce63fc4f7ea4b0190dc26cbd233c2d8da531a88f",
+  "csv_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
   "calendar_sha256": "c55b9f52d9586250a79c131009dc6e717140fb259a45544592ee935036aa5d71",
   "pems_profile_sha256": "a1e9952d4219346a9d15b05a3c874b410454cc67443f4e792bbb71e4bcaede91",
   "pems_weight": 0.3,
   "window_counts": {
-    "train": 45763,
-    "validation": 7166,
-    "test": 7167
+    "train": 44708,
+    "validation": 6111,
+    "test": 6112
   },
-  "seed": 20261205,
-  "calibration_sha256": "9369d4caae572ccd1211482115d9ecaf14c620cebaac0b71b907c6e46ff938e8",
-  "methodology": "scenarios/README.md",
-  "calendar": "Fixed UTC-06:00, US holiday and weekend flags by displayed date",
   "window_specification": {
     "window": 52,
     "horizon": 2880,
-    "min_history": 481,
+    "min_history": 1536,
     "baseline": {
       "type": "SeasonalNaive",
       "period_days": 35,
       "period_steps": 3360,
       "lookback_steps": 480
     }
-  }
+  },
+  "seed": 20261205,
+  "calibration_sha256": "9369d4caae572ccd1211482115d9ecaf14c620cebaac0b71b907c6e46ff938e8",
+  "methodology": "scenarios/README.md",
+  "calendar": "Fixed UTC-06:00, US holiday and weekend flags by displayed date"
 }

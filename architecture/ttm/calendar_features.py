@@ -3,19 +3,24 @@ from calendar import isleap
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 import math
+from zoneinfo import ZoneInfo
 
 import torch
 from torch import nn
 from forecast_contract import HORIZON_MINUTES
 
 ZONE = timezone(timedelta(hours=-6))
+CIVIL_ZONE = ZoneInfo('America/Chicago')
 FEATURES = (
     *(f'day_{k}_{part}' for k in range(1, 5) for part in ('sin', 'cos')),
     *('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'),
     'weekend', 'holiday', 'holiday_yesterday', 'holiday_tomorrow',
     'year_sin', 'year_cos', 'winter', 'spring', 'summer', 'autumn',
+    *(f'civil_day_{k}_{part}' for k in range(1, 5) for part in ('sin', 'cos')),
+    *(f'civil_{name}' for name in ('mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun')),
+    'civil_weekend', 'civil_holiday', 'civil_holiday_yesterday', 'civil_holiday_tomorrow', 'civil_is_dst',
 )
-CALENDAR = dict(version=2, timezone='UTC-06:00', horizon_minutes=HORIZON_MINUTES,
+CALENDAR = dict(version=3, timezone='UTC-06:00', civil_timezone='America/Chicago', horizon_minutes=HORIZON_MINUTES,
                 holidays='scenario_us_actual_dates', features=list(FEATURES), hidden=48)
 
 
@@ -47,12 +52,20 @@ def features(origin):
     day = target.date()
     phase = math.tau * (target.hour * 60 + target.minute) / 1440
     year = math.tau * (day - date(day.year, 1, 1)).days / (366 if isleap(day.year) else 365)
+    civil=target.astimezone(CIVIL_ZONE)
+    civil_day=civil.date()
+    civil_phase=math.tau*(civil.hour*60+civil.minute)/1440
     return [
         *(v for k in range(1, 5) for v in (math.sin(k*phase), math.cos(k*phase))),
         *(int(day.weekday() == i) for i in range(7)),
         int(day.weekday() >= 5), int(is_holiday(day)),
         int(is_holiday(day - timedelta(days=1))), int(is_holiday(day + timedelta(days=1))),
         math.sin(year), math.cos(year), *(int(day.month % 12 // 3 == i) for i in range(4)),
+        *(v for k in range(1,5) for v in (math.sin(k*civil_phase),math.cos(k*civil_phase))),
+        *(int(civil_day.weekday()==i) for i in range(7)),
+        int(civil_day.weekday()>=5),int(is_holiday(civil_day)),
+        int(is_holiday(civil_day-timedelta(days=1))),int(is_holiday(civil_day+timedelta(days=1))),
+        int(bool(civil.dst())),
     ]
 
 

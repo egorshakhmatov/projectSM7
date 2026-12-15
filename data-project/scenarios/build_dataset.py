@@ -21,11 +21,13 @@ from forecast_contract import WINDOW,HORIZON,MIN_HISTORY,BASELINE_SPEC
 DELAYS = ['delay_A', 'delay_B', 'delay_C']
 FIELDS = ['timestamp', 'is_holiday', 'is_weekend', *DELAYS, 'split']
 SEED = 20261205
-SCENARIO_VERSION = 4
+SCENARIO_VERSION = 5
 BALANCED_DAY_PROBABILITY = .02
 MONTH_DEMAND = [1.05, 1.03, 1.0, 1.0, .97, .88, .82, .86, 1.02, 1.04, 1.08, 1.18]
 SEASONS = ('winter', 'spring', 'summer', 'autumn')
 MONTH_SEASON = np.eye(4)[[0,0,1,1,1,2,2,2,3,3,3,0]]
+PROFILE_FILE = HERE/'profiles/directional_profiles.json'
+DIRECTION_PROFILE = json.loads(PROFILE_FILE.read_text(encoding='utf-8'))
 
 
 def seasonal_context(t):
@@ -131,10 +133,11 @@ def context_for_days(days, holiday_dates, rng):
         if balanced:
             weights=np.ones(3)
         else:
-            # Sum is exactly three. Even the least contrasted draw has max/min>=1.8;
-            # a Dirichlet draw could accidentally produce many near-uniform days.
-            high=float(rng.uniform(1.35,1.8));low=float(rng.uniform(.35,.75))
-            weights=rng.permutation([high,low,3-high-low])
+            # Small deviations around a stable road profile, no random reassignment
+            # of road roles. Separate RNG streams keep weather/crashes independent.
+            sigma=DIRECTION_PROFILE['daily_direction_log_std']
+            weights=np.exp(rng.normal(-sigma*sigma/2,sigma,3))
+            weights=weights/weights.mean()
         context[day] = {'balanced':balanced,'weights':weights,'volume':float(rng.lognormal(-.012,.12)),
                         'departure':0.,'return':0.,'holiday':day in holiday_dates}
     # Find unique non-working blocks; a Wednesday holiday is a one-day block.
@@ -151,6 +154,26 @@ def context_for_days(days, holiday_dates, rng):
         if end in context:
             context[end]['return']=strength
     return context
+
+
+def directional_profile(t, holiday=False, variation=None):
+    """Cyclic civil-time road profiles with smooth seasonality and rare balance."""
+    profile=DIRECTION_PROFILE['weekend' if holiday or t.weekday()>=5 else 'weekday']
+    anchors=np.asarray(profile['weights'])
+    hour=t.hour+t.minute/60
+    values=np.array([np.interp(hour,profile['hours'],anchors[:,i]) for i in range(3)])
+    values*=seasonal_context(t)['weights']@np.asarray(DIRECTION_PROFILE['season_direction_factors'])
+    values*=np.asarray(DIRECTION_PROFILE['weekday_direction_factors'][6 if holiday else t.weekday()])
+    if variation is not None:
+        values*=variation
+    values/=values.mean()
+    # Retain the established unequal-flow constraint through profile crossings.
+    ratio=DIRECTION_PROFILE['minimum_unequal_ratio']
+    high,low=float(values.max()),float(values.min())
+    if high/low<ratio:
+        strength=(ratio-1)/((high-1)-ratio*(low-1)) if high-low>1e-8 else 0
+        values=1+strength*(values-1) if strength else np.array([.9,1.5,.6])
+    return values
 
 
 def advance_queue(queue, blocked, rate, recovery, background, activity):
@@ -199,7 +222,8 @@ def generate(rows, calibration, seed=SEED):
         width=(1-fraction)*scale[weekend,h]+fraction*scale[weekend,(h+1)%24]
         if info['balanced']:
             base=.55*base+.45*base.mean()
-        load=.92*load+.08*np.asarray(info['weights'])
+        target_load=np.ones(3) if info['balanced'] else directional_profile(t,info['holiday'],info['weights'])
+        load=.92*load+.08*target_load
         seasonal=seasonal_context(t);season_totals+=seasonal['weights']
         daily=info['volume']; season=seasonal['demand']
         near_uniform_steps+=int(load.max()/load.min()<=1.15)
@@ -263,7 +287,11 @@ def generate(rows, calibration, seed=SEED):
                 balanced_days=sum(v['balanced'] for v in context.values()),
                 unequal_days=sum(not v['balanced'] for v in context.values()),
                 balanced_day_probability=BALANCED_DAY_PROBABILITY,
-                unequal_day_minimum_weight_ratio=1.8,
+                directional_profile_version=DIRECTION_PROFILE['version'],
+                directional_profile_sha256_lf=digest(PROFILE_FILE),
+                directional_profile_basis=DIRECTION_PROFILE['basis'],
+                daily_direction_log_std=DIRECTION_PROFILE['daily_direction_log_std'],
+                unequal_day_minimum_weight_ratio=DIRECTION_PROFILE['minimum_unequal_ratio'],
                 near_uniform_flow_ratio_threshold=1.15,
                 near_uniform_flow_quarter_hours=near_uniform_steps,
                 near_uniform_flow_fraction=near_uniform_steps/len(rows),
@@ -303,6 +331,7 @@ def build(calibration, output=ROOT):
     counts=Counter(r['split'] for r in result)
     metadata=dict(schema_version=2,dataset_kind='unified_calibrated_scenario',rows=len(result),
                   scenario_version=SCENARIO_VERSION,builder_sha256_lf=digest(__file__),
+                  directional_profile_sha256_lf=digest(PROFILE_FILE),
                   csv_sha256_lf=digest(path/'traffic_delays.csv'),calendar_sha256=before,
                   pems_profile_sha256=digest(HERE/"pems/weekly.json"),pems_weight=.30,
                   window_counts={s:n-MIN_HISTORY-HORIZON+1 for s,n in counts.items()},

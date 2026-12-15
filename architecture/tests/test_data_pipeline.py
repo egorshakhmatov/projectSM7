@@ -29,7 +29,7 @@ class DelayDataChecks(unittest.TestCase):
         rows = load_data()
         self.assertEqual(len(rows), 70176)
         self.assertEqual(list(rows[0]), ["timestamp", "is_holiday", "is_weekend", "delay_A", "delay_B", "delay_C", "split"])
-        self.assertEqual(sum(1 for _ in valid_origins(rows)), 52323)
+        self.assertEqual(sum(1 for _ in valid_origins(rows)), 56931)
 
     def test_fixed_timezone_including_both_clock_transitions(self):
         rows = load_data()
@@ -43,7 +43,7 @@ class DelayDataChecks(unittest.TestCase):
             self.assertEqual(calendar.setdefault(day, flags), flags)
 
     def test_all_splits(self):
-        for split, count in (("train", 43172), ("validation", 4575), ("test", 4576)):
+        for split, count in (("train", 44708), ("validation", 6111), ("test", 6112)):
             X, y = load_split(split)
             self.assertEqual((len(X), len(y)), (count, count))
             self.assertEqual((len(X[0]), len(X[0][0]), len(y[0])), (52, 3, 3))
@@ -88,7 +88,7 @@ class DelayDataChecks(unittest.TestCase):
         self.assertEqual(json.loads(checked.stdout)["rows"], 70176)
         prepared = run("prepare")
         self.assertEqual(prepared.returncode, 0, prepared.stderr)
-        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [43172, 52, 3])
+        self.assertEqual(json.loads(prepared.stdout)["train"]["X_shape"], [44708, 52, 3])
         for command in ("train", "evaluate", "predict"):
             self.assertIn(command, data['implemented_commands'])
             self.assertEqual(run(command, '--help').returncode, 0)

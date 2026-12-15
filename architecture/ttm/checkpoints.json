@@ -9,16 +9,5 @@
       "config.json": "aead32cd24063d14ecb7f02341f92adede1a873c3e5e235b420ad8940e4ee008",
       "model.safetensors": "775a0054747ab1ba11e6c363e1a391cfa6ea4a582080e0c89bc539c0d790a415"
     }
-  },
-  "r3_3072": {
-    "repository": "ibm-granite/granite-timeseries-ttm-r3",
-    "revision": "3072-720-r3",
-    "commit": "27c64ab6ba9b00970052dd9d73f68b4cf2075d4c",
-    "context_length": 3072,
-    "native_prediction_length": 720,
-    "sha256": {
-      "config.json": "1e8ef8d4d21300524955b9d9bd4d9752742b6e7024ad4fd7d7e8183693eccac3",
-      "model.safetensors": "e56b82a79c16e11f39a5ea92e0f259bb3d050dc76e353795ff7b80ffb29a7d9d"
-    }
   }
 }
