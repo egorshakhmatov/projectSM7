@@ -1,0 +1,68 @@
+{
+  "tests_run": 50,
+  "failures": 0,
+  "errors": 0,
+  "successful": true,
+  "modules": [
+    "monthly_forecast.test_monthly",
+    "monthly_forecast.sampling_revision.test_sampling",
+    "monthly_forecast.choice_c_experiment.test_quality",
+    "tests.test_gui",
+    "tests.test_direction_matrices",
+    "tests.test_pipeline",
+    "tests.test_comparison"
+  ],
+  "data_and_generator_unchanged": true,
+  "production_weights_unchanged": true,
+  "ui_checks": {
+    "monthly_models": {
+      "gru": {
+        "best_epoch": 7,
+        "epochs": 12,
+        "validation_accuracy": 0.6491512345679012,
+        "test_accuracy": 0.6427699372759856,
+        "parameters": 8005,
+        "trainable_parameters": 8005
+      },
+      "arima": {
+        "best_epoch": 0,
+        "epochs": 0,
+        "validation_accuracy": 0.41058485243055554,
+        "test_accuracy": 0.3524137544802867,
+        "parameters": 0,
+        "trainable_parameters": 0
+      },
+      "ttm_r2_linear": {
+        "best_epoch": 13,
+        "epochs": 18,
+        "validation_accuracy": 0.6614858906525574,
+        "test_accuracy": 0.6550011200716845,
+        "parameters": 2838181,
+        "trainable_parameters": 52069
+      },
+      "ttm_r2_full": {
+        "best_epoch": 10,
+        "epochs": 15,
+        "validation_accuracy": 0.6629739858906526,
+        "test_accuracy": 0.6615255376344086,
+        "parameters": 2838181,
+        "trainable_parameters": 2838181
+      }
+    },
+    "output_steps": 2880,
+    "step_minutes": 15,
+    "test_origins": 62,
+    "actual_tk_buttons": true,
+    "table_rows": 2880,
+    "all_horizon_steps_plotted": true,
+    "selected_epoch_weights": true,
+    "external_first_day_rows": 96,
+    "external_complete_month_rows": 2880,
+    "idempotent_upload": true,
+    "immutable_forecast": true,
+    "data_and_generator_unchanged": true,
+    "original_point_weights_unchanged": true,
+    "p95_test_rows": 3,
+    "p95_monthly_summary_matches_uploaded_facts": true
+  }
+}

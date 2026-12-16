@@ -44,7 +44,7 @@ class EvaluationPresentationChecks(unittest.TestCase):
         self.assertEqual(rows[4][1:3], ('55,93', '46,74'))
         self.assertEqual(rows[5][1:3], ('4,05', '5,66'))
         self.assertEqual(rows[6][1:3], ('3,00', '3,00'))
-        self.assertEqual(len(rows),9)
+        self.assertEqual(len(rows),12)
         self.assertEqual(self.report, original)
 
 
@@ -85,7 +85,7 @@ class EvaluationWindowChecks(unittest.TestCase):
         self.assertEqual(self.app.metrics_table.heading('baseline', 'text'), 'Baseline')
         self.app.show_evaluation(self.report)
         self.app.show_evaluation(self.report)
-        self.assertEqual(len(self.table_values()),9)
+        self.assertEqual(len(self.table_values()),12)
         self.assertEqual(self.table_values()[0][1],'9 852')
 
     def test_evaluate_button_delivers_table_on_main_thread(self):
@@ -97,7 +97,7 @@ class EvaluationWindowChecks(unittest.TestCase):
         def display_result(result):
             callback_threads.append(threading.current_thread())
             original(result)
-        with patch('comparison.evaluate_comparison', return_value=self.report) as evaluate:
+        with patch('monthly_forecast.runtime.evaluate_comparison', return_value=self.report) as evaluate:
             self.app.show_evaluation = display_result
             self.app.start_evaluation()
             self.wait_for_job()
@@ -113,7 +113,7 @@ class EvaluationWindowChecks(unittest.TestCase):
     def test_failed_evaluation_keeps_previous_table_and_shows_error(self):
         self.app.show_evaluation(self.report)
         previous = self.table_values()
-        with patch('comparison.evaluate_comparison', side_effect=ValueError('Не найдена модель')):
+        with patch('monthly_forecast.runtime.evaluate_comparison', side_effect=ValueError('Не найдена модель')):
             self.app.start_evaluation()
             self.wait_for_job()
         self.assertEqual(self.table_values(), previous)
@@ -123,9 +123,9 @@ class EvaluationWindowChecks(unittest.TestCase):
     def test_learning_curves_button_available_before_test(self):
         self.assertFalse(self.app.learning_curves_button.instate(['disabled']))
         self.assertIs(self.app.learning_curves_button.master,self.app.matrix_button.master)
-        with patch('learning_curves.open_learning_curves') as opener:
+        with patch('monthly_forecast.ui.open_training_curves') as opener:
             self.app.learning_curves_button.invoke()
-            opener.assert_called_once_with(self.window,gui.ROOT,None)
+            opener.assert_called_once_with(self.window)
         self.app.set_busy(True,training=True)
         self.assertTrue(self.app.learning_curves_button.instate(['disabled']))
         self.app.set_busy(False)

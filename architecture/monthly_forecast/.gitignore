@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+forecasts/
+demo.json
+runs/*/*/best.pt

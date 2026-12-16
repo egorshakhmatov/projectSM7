@@ -1,0 +1,59 @@
+{
+  "data_and_generator": {
+    "data-project\\prepare_data.py": "c24a73ec57c03ff3002be205059320e95e2b81803c92664b7c185aed028ff8d4",
+    "data-project\\provenance.json": "74103dce1294fe888fb9712005fc28756b7cd7f81affe6888e941e68db1da0f7",
+    "data-project\\README.md": "b8a608925415f517cafb900eba106c65ccfca341918eb0b243817b265501c4e9",
+    "data-project\\traffic_delays.csv": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+    "data-project\\scenarios\\build_dataset.py": "b2a6e8279f27579c7b08c669338ab0d05a42f4804423f457ffb6d94a37f635c8",
+    "data-project\\scenarios\\calibration.json": "0587c77965f39871997ccf50316da9f49087fd9632246f9f0c9e22463642e70e",
+    "data-project\\scenarios\\integration_verification.json": "4f49fa872def14d33bad328c1f995cdcd336c860d358073144179512b37d0249",
+    "data-project\\scenarios\\README.md": "bb3f804579a05dda4650bf923f75a9aace4966539f2d764667742a40f6806ea7",
+    "data-project\\scenarios\\scenario_report.json": "ec2caf2d0c62dab1277ed238e228ea4dfbd20e1573d61284fb9a8e6696c1b4b3",
+    "data-project\\scenarios\\verification.json": "a0ec4bd82f9c82a30692fe2c425b9e312f46fa519f86fc5bceada547be088b8c",
+    "data-project\\scenarios\\pems\\profile.py": "8d41183fa7c90c8eccb3ed35287664fb566cb8b5afb72b9e9064a7de3735264b",
+    "data-project\\scenarios\\pems\\README.md": "97fbaec725fd18f3358d99404cc8e1f1a1801161b8374c84694a2b8741bafe3d",
+    "data-project\\scenarios\\pems\\weekly.json": "7a6938b3ad15a14e8ab5ea03f6077e9d414f2fb3fb97e3b9c517b37217e53cb3",
+    "data-project\\scenarios\\profiles\\directional_profiles.json": "d402fb61960ac27d56702f57ce63fc4f7ea4b0190dc26cbd233c2d8da531a88f"
+  },
+  "before_files": {
+    "gru/best.pt": "fabbb98a77a82bd7249039299e19e0cb87e3f1fde0d64112555b7790a27c2cd0",
+    "gru/metadata.json": "9af3a6c92a9c0a695e94643712c2f8007a49d817cef53e280e3fa8204185f0b7",
+    "arima/best.pt": "49d02b9207eaad5ef239653e8c7cd6f8774341ebafe0f3bfcb90bd33c80c2bef",
+    "arima/metadata.json": "f2dd4eb1677f6406003f455dfffc511cc9a3e60039f52f487644dda13925c925",
+    "ttm_r2_linear/best.pt": "ee9fa80155ef43733639d858b7ffc6320598994ad4c4285268510bb76be47403",
+    "ttm_r2_linear/metadata.json": "b3ae4802e9702ac91ebbab13f946dbcd4a1c8abcb982e8989857896b4e45599f",
+    "ttm_r2_full/best.pt": "f0fcaa057eca100f7f573d18e106700599831fd5e800e4aedc80357974f339c7",
+    "ttm_r2_full/metadata.json": "ac5dd93f25aa5ca7e7ae118102d6877d5672386e5882e79bfe72effd5837a1e5"
+  },
+  "sampling": "balanced_civil_quarter_daily_v1",
+  "weights": [
+    1.0,
+    1.1,
+    1.25,
+    1.5,
+    2.0,
+    3.0
+  ],
+  "initialization": "Same current monthly checkpoint for all weights including weight=1 continuation control",
+  "criterion": "MSE+.02*sum(choice_CE*(1+(w-1)*target_C))/sum(1+(w-1)*target_C); ties split equally",
+  "training": {
+    "seed": 42,
+    "max_epochs": 20,
+    "patience": 5,
+    "batch_size": 16,
+    "head_lr": 0.0005,
+    "backbone_lr": 2e-05
+  },
+  "selection": "Validation accuracy >= original; C strict recall > original; MAE/regret <=105% original. Rank accuracy, C recall, regret, MSE. Original remains eligible fallback.",
+  "test_used_for_selection": false,
+  "test_seen_before": true,
+  "production_weights_unchanged": true,
+  "validation_only_refinement": {
+    "reason": "Strong weights mostly fail validation; try gentler weights before any candidate test assessment",
+    "prior_selection_sha256": "c6d3d75f7f5c7cc883e2896070690a82007f730067b6750cdc2e6453611239c7",
+    "additional_weights": [
+      1.1,
+      1.25
+    ]
+  }
+}

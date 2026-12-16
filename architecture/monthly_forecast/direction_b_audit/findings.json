@@ -1,0 +1,495 @@
+{
+  "model_run_id": "20261216T093128Z-59bf18",
+  "origins": 62,
+  "roads": {
+    "A": {
+      "mae_seconds": 5.913532859178691,
+      "max_error_seconds": 283.2868974871826,
+      "horizon_peaks_over_8_seconds": 60,
+      "horizon_peaks_over_10_seconds": 1,
+      "forecast_pairs_over_60_seconds": 252,
+      "unique_actual_times_over_60_seconds": 17
+    },
+    "B": {
+      "mae_seconds": 5.469609139734967,
+      "max_error_seconds": 323.4151875683594,
+      "horizon_peaks_over_8_seconds": 137,
+      "horizon_peaks_over_10_seconds": 25,
+      "forecast_pairs_over_60_seconds": 369,
+      "unique_actual_times_over_60_seconds": 13
+    },
+    "C": {
+      "mae_seconds": 5.9098985236980655,
+      "max_error_seconds": 99.63594934448241,
+      "horizon_peaks_over_8_seconds": 12,
+      "horizon_peaks_over_10_seconds": 0,
+      "forecast_pairs_over_60_seconds": 188,
+      "unique_actual_times_over_60_seconds": 10
+    }
+  },
+  "b_peaks": [
+    {
+      "step": 2439,
+      "mae_seconds": 11.49036295333401,
+      "top3_share": 0.5576804637450224,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-12T07:30:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 43.190032958984375,
+          "absolute_error_seconds": 322.89864704101564,
+          "contribution_to_mean_seconds": 5.208042694209929
+        },
+        {
+          "origin": "2025-11-29T07:00:00-06:00",
+          "target": "2025-12-24T16:45:00-06:00",
+          "actual_seconds": 93.8544,
+          "predicted_seconds": 46.724273681640625,
+          "absolute_error_seconds": 47.13012631835937,
+          "contribution_to_mean_seconds": 0.7601633277154738
+        },
+        {
+          "origin": "2025-11-10T08:00:00-06:00",
+          "target": "2025-12-05T17:45:00-06:00",
+          "actual_seconds": 90.07374,
+          "predicted_seconds": 62.80955505371094,
+          "absolute_error_seconds": 27.264184946289063,
+          "contribution_to_mean_seconds": 0.43974491848853325
+        }
+      ]
+    },
+    {
+      "step": 2557,
+      "mae_seconds": 11.064456063385627,
+      "top3_share": 0.5559803562329194,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-11T02:00:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 45.71997833251953,
+          "absolute_error_seconds": 320.3687016674805,
+          "contribution_to_mean_seconds": 5.16723712366904
+        },
+        {
+          "origin": "2025-11-28T02:30:00-06:00",
+          "target": "2025-12-24T17:45:00-06:00",
+          "actual_seconds": 91.79616,
+          "predicted_seconds": 49.255393981933594,
+          "absolute_error_seconds": 42.54076601806641,
+          "contribution_to_mean_seconds": 0.6861413873881679
+        },
+        {
+          "origin": "2025-10-14T17:00:00-06:00",
+          "target": "2025-11-10T08:15:00-06:00",
+          "actual_seconds": 37.85862,
+          "predicted_seconds": 19.367633819580078,
+          "absolute_error_seconds": 18.490986180419924,
+          "contribution_to_mean_seconds": 0.2982417125874181
+        }
+      ]
+    },
+    {
+      "step": 1218,
+      "mae_seconds": 11.06245663511707,
+      "top3_share": 0.5529145678301691,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-25T00:45:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 44.71923828125,
+          "absolute_error_seconds": 321.36944171875,
+          "contribution_to_mean_seconds": 5.183378092237904
+        },
+        {
+          "origin": "2025-11-23T01:15:00-06:00",
+          "target": "2025-12-05T17:45:00-06:00",
+          "actual_seconds": 90.07374,
+          "predicted_seconds": 59.305824279785156,
+          "absolute_error_seconds": 30.767915720214845,
+          "contribution_to_mean_seconds": 0.49625670516475556
+        },
+        {
+          "origin": "2025-11-13T23:45:00-06:00",
+          "target": "2025-11-26T16:15:00-06:00",
+          "actual_seconds": 75.1638,
+          "predicted_seconds": 48.072364807128906,
+          "absolute_error_seconds": 27.09143519287109,
+          "contribution_to_mean_seconds": 0.43695863214308206
+        }
+      ]
+    },
+    {
+      "step": 1586,
+      "mae_seconds": 10.936691564779592,
+      "top3_share": 0.5546902612402003,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-21T04:45:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 43.14768981933594,
+          "absolute_error_seconds": 322.9409901806641,
+          "contribution_to_mean_seconds": 5.208725648075227
+        },
+        {
+          "origin": "2025-11-19T05:15:00-06:00",
+          "target": "2025-12-05T17:45:00-06:00",
+          "actual_seconds": 90.07374,
+          "predicted_seconds": 60.67188262939453,
+          "absolute_error_seconds": 29.40185737060547,
+          "contribution_to_mean_seconds": 0.47422350597750756
+        },
+        {
+          "origin": "2025-10-07T06:00:00-06:00",
+          "target": "2025-10-23T18:30:00-06:00",
+          "actual_seconds": 10.83036,
+          "predicted_seconds": 34.60904312133789,
+          "absolute_error_seconds": 23.77868312133789,
+          "contribution_to_mean_seconds": 0.3835271471183531
+        }
+      ]
+    },
+    {
+      "step": 2071,
+      "mae_seconds": 10.828880749215159,
+      "top3_share": 0.5549230120617294,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-16T03:30:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 42.92002487182617,
+          "absolute_error_seconds": 323.16865512817384,
+          "contribution_to_mean_seconds": 5.212397663357643
+        },
+        {
+          "origin": "2025-11-14T04:00:00-06:00",
+          "target": "2025-12-05T17:45:00-06:00",
+          "actual_seconds": 90.07374,
+          "predicted_seconds": 61.73129653930664,
+          "absolute_error_seconds": 28.34244346069336,
+          "contribution_to_mean_seconds": 0.4571361848498929
+        },
+        {
+          "origin": "2025-10-19T18:15:00-06:00",
+          "target": "2025-11-10T08:00:00-06:00",
+          "actual_seconds": 40.05762,
+          "predicted_seconds": 18.998620986938477,
+          "absolute_error_seconds": 21.058999013061523,
+          "contribution_to_mean_seconds": 0.3396612744042181
+        }
+      ]
+    },
+    {
+      "step": 2691,
+      "mae_seconds": 10.741537305727935,
+      "top3_share": 0.577286117046356,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-09T16:30:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 44.47142028808594,
+          "absolute_error_seconds": 321.6172597119141,
+          "contribution_to_mean_seconds": 5.187375156643776
+        },
+        {
+          "origin": "2025-11-26T16:00:00-06:00",
+          "target": "2025-12-24T16:45:00-06:00",
+          "actual_seconds": 93.8544,
+          "predicted_seconds": 48.31573486328125,
+          "absolute_error_seconds": 45.53866513671875,
+          "contribution_to_mean_seconds": 0.7344945989793347
+        },
+        {
+          "origin": "2025-10-10T21:45:00-06:00",
+          "target": "2025-11-07T22:30:00-06:00",
+          "actual_seconds": 25.86804,
+          "predicted_seconds": 8.565662384033203,
+          "absolute_error_seconds": 17.302377615966797,
+          "contribution_to_mean_seconds": 0.2790706067091419
+        }
+      ]
+    },
+    {
+      "step": 2574,
+      "mae_seconds": 10.69671797513378,
+      "top3_share": 0.5764889026506781,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-10T21:45:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 45.45236587524414,
+          "absolute_error_seconds": 320.63631412475587,
+          "contribution_to_mean_seconds": 5.171553453625095
+        },
+        {
+          "origin": "2025-11-27T21:15:00-06:00",
+          "target": "2025-12-24T16:45:00-06:00",
+          "actual_seconds": 93.8544,
+          "predicted_seconds": 46.27730941772461,
+          "absolute_error_seconds": 47.57709058227539,
+          "contribution_to_mean_seconds": 0.7673724287463772
+        },
+        {
+          "origin": "2025-11-13T23:45:00-06:00",
+          "target": "2025-12-10T19:15:00-06:00",
+          "actual_seconds": 25.301219999999997,
+          "predicted_seconds": 39.413246154785156,
+          "absolute_error_seconds": 14.112026154785159,
+          "contribution_to_mean_seconds": 0.22761332507718
+        }
+      ]
+    },
+    {
+      "step": 620,
+      "mae_seconds": 10.592657024697948,
+      "top3_share": 0.5389961857360902,
+      "top_forecasts": [
+        {
+          "origin": "2025-10-31T06:15:00-06:00",
+          "target": "2025-11-06T17:15:00-06:00",
+          "actual_seconds": 366.08868,
+          "predicted_seconds": 46.69268798828125,
+          "absolute_error_seconds": 319.39599201171876,
+          "contribution_to_mean_seconds": 5.151548258253529
+        },
+        {
+          "origin": "2025-11-03T21:00:00-06:00",
+          "target": "2025-11-10T08:00:00-06:00",
+          "actual_seconds": 40.05762,
+          "predicted_seconds": 20.895889282226562,
+          "absolute_error_seconds": 19.161730717773438,
+          "contribution_to_mean_seconds": 0.3090601728673135
+        },
+        {
+          "origin": "2025-10-21T04:45:00-06:00",
+          "target": "2025-10-27T15:45:00-06:00",
+          "actual_seconds": 56.50878,
+          "predicted_seconds": 41.083595275878906,
+          "absolute_error_seconds": 15.425184724121095,
+          "contribution_to_mean_seconds": 0.24879330200195315
+        }
+      ]
+    }
+  ],
+  "worst_b_actual_times": [
+    {
+      "row": 64893,
+      "timestamp": "2025-11-06T17:15:00-06:00",
+      "actual_seconds": 366.08868,
+      "forecast_count": 30,
+      "mean_error_seconds": 321.2995017875163,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64892,
+      "timestamp": "2025-11-06T17:00:00-06:00",
+      "actual_seconds": 310.19345999999996,
+      "forecast_count": 30,
+      "mean_error_seconds": 265.79000935201026,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64894,
+      "timestamp": "2025-11-06T17:30:00-06:00",
+      "actual_seconds": 306.39354,
+      "forecast_count": 30,
+      "mean_error_seconds": 261.6499115616862,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64895,
+      "timestamp": "2025-11-06T17:45:00-06:00",
+      "actual_seconds": 255.22506,
+      "forecast_count": 30,
+      "mean_error_seconds": 210.96005132792155,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64891,
+      "timestamp": "2025-11-06T16:45:00-06:00",
+      "actual_seconds": 251.2698,
+      "forecast_count": 30,
+      "mean_error_seconds": 207.6675478027344,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64896,
+      "timestamp": "2025-11-06T18:00:00-06:00",
+      "actual_seconds": 211.90368,
+      "forecast_count": 30,
+      "mean_error_seconds": 168.53787672648113,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64890,
+      "timestamp": "2025-11-06T16:30:00-06:00",
+      "actual_seconds": 203.43546,
+      "forecast_count": 30,
+      "mean_error_seconds": 161.02099365071615,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64897,
+      "timestamp": "2025-11-06T18:15:00-06:00",
+      "actual_seconds": 176.78064,
+      "forecast_count": 30,
+      "mean_error_seconds": 134.70832249511716,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64889,
+      "timestamp": "2025-11-06T16:15:00-06:00",
+      "actual_seconds": 149.1684,
+      "forecast_count": 30,
+      "mean_error_seconds": 108.2878388071696,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64898,
+      "timestamp": "2025-11-06T18:30:00-06:00",
+      "actual_seconds": 147.0411,
+      "forecast_count": 30,
+      "mean_error_seconds": 106.61753394470209,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 64899,
+      "timestamp": "2025-11-06T18:45:00-06:00",
+      "actual_seconds": 117.9858,
+      "forecast_count": 30,
+      "mean_error_seconds": 79.51627777811683,
+      "nearby_crash_events": [
+        {
+          "start": "2025-11-06T16:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 90,
+          "recovery_time_constant_minutes": 71.06
+        }
+      ]
+    },
+    {
+      "row": 68915,
+      "timestamp": "2025-12-18T14:45:00-06:00",
+      "actual_seconds": 89.4426,
+      "forecast_count": 12,
+      "mean_error_seconds": 61.93407399266559,
+      "nearby_crash_events": [
+        {
+          "start": "2025-12-18T14:00:00-06:00",
+          "direction": "B",
+          "clearance_minutes": 60,
+          "recovery_time_constant_minutes": 89.91
+        }
+      ]
+    }
+  ],
+  "b_spike_dominant_actual_dates": {
+    "8": {
+      "2025-11-06": 137
+    },
+    "10": {
+      "2025-11-06": 25
+    }
+  },
+  "b_large_error_pairs_by_actual_date": {
+    "2025-11-06": 357,
+    "2025-12-18": 12
+  },
+  "largest_B_peak_components": {
+    "timestamp": "2025-11-06T17:15:00-06:00",
+    "background_seconds": [
+      24.06166640891876,
+      57.22607968162769,
+      46.469237253308684
+    ],
+    "queue_seconds": [
+      0.0,
+      308.8626205185735,
+      0.0
+    ],
+    "spillover_seconds": [
+      21.62038343630015,
+      0.0,
+      21.62038343630015
+    ],
+    "weather": "dry",
+    "exact_generator_replay": true
+  },
+  "data_and_generator_unchanged": true
+}

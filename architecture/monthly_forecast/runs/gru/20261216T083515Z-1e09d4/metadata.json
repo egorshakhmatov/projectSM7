@@ -1,0 +1,108 @@
+{
+  "artifact_version": 2,
+  "steps": 2880,
+  "step_minutes": 15,
+  "model_name": "gru",
+  "run_id": "20261216T083515Z-1e09d4",
+  "best_epoch": 12,
+  "epochs": 17,
+  "validation": {
+    "examples": 184320,
+    "mae_minutes": {
+      "A": 0.13895915004286813,
+      "B": 0.09674812726623265,
+      "C": 0.1194033169930617
+    },
+    "correct_choice_rate": 0.6488335503472222,
+    "mean_extra_delay_minutes": 0.03357158927951389,
+    "by_direction": {
+      "A": {
+        "selected_examples": 119426,
+        "mae_minutes": 0.13895915004286313,
+        "correct_choice_rate": 0.5991325172073083,
+        "mean_extra_delay_minutes": 0.03915868272402995
+      },
+      "B": {
+        "selected_examples": 56322,
+        "mae_minutes": 0.09674812726622627,
+        "correct_choice_rate": 0.7736763609246831,
+        "mean_extra_delay_minutes": 0.018223132434927736
+      },
+      "C": {
+        "selected_examples": 8572,
+        "mae_minutes": 0.1194033169930543,
+        "correct_choice_rate": 0.5209986000933271,
+        "mean_extra_delay_minutes": 0.05657807139524031
+      }
+    },
+    "direction_matrix": {
+      "labels": [
+        "A",
+        "B",
+        "C"
+      ],
+      "rows": "predicted",
+      "columns": "actual",
+      "tie_aware_counts": [
+        [
+          71552,
+          27503,
+          20371
+        ],
+        [
+          5647,
+          43575,
+          7100
+        ],
+        [
+          1699,
+          2407,
+          4466
+        ]
+      ],
+      "canonical_counts": [
+        [
+          71552,
+          27503,
+          20371
+        ],
+        [
+          5701,
+          43521,
+          7100
+        ],
+        [
+          1699,
+          2407,
+          4466
+        ]
+      ],
+      "actual_tie_examples": 3050,
+      "canonical_tie_break": "first_minimum_A_B_C",
+      "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+    },
+    "mse": 0.04468811514545842,
+    "mean_mae_seconds": 7.102211886042874
+  },
+  "validation_mse": 0.04468811514545842,
+  "seconds": 9.469000000040978,
+  "initialization": "fresh",
+  "window": 52,
+  "train_origins": 466,
+  "validation_origins": 64,
+  "origin_stride": 96,
+  "output": "direct_calendar_conditioned_low_rank_month_v1",
+  "test_used_for_selection": false,
+  "csv_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+  "weights_sha256": "131de08530ebfa3722493bf4a5631d5b51ffb66416f33366fb63fad1d7bc8b22",
+  "training": {
+    "seed": 42,
+    "max_epochs": 20,
+    "patience": 5,
+    "batch_size": 16,
+    "criterion": "MSE+.02*choice",
+    "selection": "validation_accuracy_then_regret_then_mse_with_10percent_guards"
+  },
+  "total_parameters": 8005,
+  "trainable_parameters": 8005
+}
