@@ -14,42 +14,22 @@ from model import MODEL_NAMES, MODEL_LABELS
 from forecast_contract import MODEL_WINDOWS
 
 
-USAGE_GUIDE = '''КАК ПОЛЬЗОВАТЬСЯ ПРОГРАММОЙ
+USAGE_GUIDE = """КАК ПОЛЬЗОВАТЬСЯ
 
-1. Проверьте данные
-Нажмите «Проверить данные» и дождитесь сообщения «Данные проверены». Программа проверит файл и последовательность наблюдений.
+1. Проверьте данные. Все задержки CSV — в минутах; шаг 15 минут.
+2. Выберите модель. Месячные модели уже обучены; при новом обучении выбираются лучшие веса по validation, test не обучает сеть.
+3. Оцените качество на тесте. Таблица объединяет исторические месячные запуски с чередованием часов старта, каждый по 2880 отметок. Запуски перекрываются и не являются независимыми наблюдениями.
+4. Кнопка «Качество по дальности» рядом с матрицами показывает результаты лучших validation-эпох отдельно для каждого из 2880 шагов. «Кривые обучения» показывает ошибки по эпохам. Baseline повторяет последнюю известную неделю.
+5. Нажмите «Прогноз на месяц». Выберите историю и момент t либо оставьте t пустым для последней отметки. Для GRU/ARIMA нужно 52 строки, для TTM — 1536. Будущие значения не поступают в модель.
+6. Откроется таблица и графики всех 2880 будущих отметок. До получения факта качество неизвестно.
+7. Другой компьютер передаёт CSV: timestamp, delay_A, delay_B, delay_C. Допускаются исходные дополнительные is_holiday, is_weekend, split; календарные флаги проверяются. Даты — с UTC-смещением, задержки — минуты, значения конечные и неотрицательные.
+8. В окне прогноза нажмите «Загрузить показания CSV». Можно загружать части месяца с пропусками либо отметить «полный месяц» для строгой проверки всех 2880 строк. Неизвестные даты не заменяются нулями. Повторный импорт не удваивает статистику, конфликтующие показания отклоняются.
+9. Переоткрыть результат можно через «Прогноз на месяц» → «Открыть сохранённый прогноз» → metadata.json. Исходный прогноз, модель и момент t остаются зафиксированы.
 
-2. Посмотрите график — при необходимости
-Нажмите «График задержек по времени». По умолчанию открывается последний полный день. Введите дату, выберите день, 7 дней или месяц и нажмите «Показать дату». Стрелками переходите между периодами. Для сравнения дорог общая шкала Y рассчитывается по выбранному периоду, либо можно зафиксировать её по всему набору. Переключайте три панели и общий график, минуты и секунды. Даты и время указаны в UTC−06:00.
+Для демонстрации используйте «Пример тестовой истории»: в датасете есть следующий месяц факта. Если t — конец двухлетнего ряда, будущих показаний в нём уже нет, их нужно получить отдельно.
 
-3. Подготовьте модель
-Готовые модели уже входят в проект — можно сразу перейти к шагу 4 или 5.
-GRU и обе TTM учитывают время суток, день недели, выходные, праздники США, сезон и переход летнего/зимнего времени исходных профилей на момент прогноза. Программа вычисляет их по последней известной дате в UTC−06:00. Дополнительные столбцы и будущие строки не нужны.
-В списке «Модель» выберите GRU, ARIMA, TTM-A R2 Linear/Full. «Обучить модель» обучает выбранную; «Обучить все модели» — все четыре по очереди. Тест при обучении не используется.
-TTM-A R2 получает 1536 наблюдений (около 16 дней). Linear обучает выход и календарную поправку, сохраняя остальную сеть IBM; при первом обучении скачиваются начальные веса. Full продолжает обучение всей сети из сохранённых весов, без сглаживания истории. Если активной Full нет, используются включённые в проект исходные проверенные веса. Full обучается от 5 до 12 эпох, лучшие веса выбираются по верному выбору на validation с ограничением ошибки задержек. Если начальные веса лучше, они сохраняются. Готовые модели прогнозируют без сети. Веса хранятся в models/ttm_r2_linear, ttm_r2_full.
-Новая модель заменяет сохранённую после успешного обучения. Остановка прерывает текущую модель: её прежняя версия остаётся. При обучении всех уже завершённые модели сохраняются.
-
-4. Посмотрите качество
-Нажмите «Оценить качество на тесте». Таблица сравнит GRU, ARIMA, две TTM и Baseline на одинаковых моментах прогноза. Нужны все четыре обученных моделей: если какой-то нет, нажмите «Обучить все модели».
-Таблица показывает весь тест целиком. Строки прокручиваются вниз; под таблицей объяснены показатели по каждому направлению. Оценка качества не обучает модель.
-Нажмите «Матрицы рекомендаций» над таблицей: откроется отдельное окно с пятью матрицами. Слева — предсказанное направление, снизу — фактический минимум. Можно переключить количества/проценты по строкам и правило равных минимумов, а также сохранить рисунок.
-Рядом нажмите «Кривые обучения», чтобы посмотреть ошибки train и validation по эпохам трёх нейросетей и сохранённую лучшую эпоху. Оценка на test для этого не нужна.
-
-5. Получите прогноз
-Выберите модель в главном окне, нажмите «Прогноз через 30 дней» и выберите CSV с историей задержек. Для первого знакомства можно выбрать examples/history.csv в папке architecture.
-В файле нужны столбцы timestamp, delay_A, delay_B, delay_C и последовательные наблюдения с шагом 15 минут. Для GRU/ARIMA нужны 52 строки, для TTM-A R2 — 1536. Задержки задаются в минутах. Короткая история отклоняется, нулевые строки не добавляются.
-Оставьте поле «Время t» пустым, чтобы использовать последние строки. Либо укажите время существующей строки вместе со смещением UTC, например 2025-12-01T12:00:00-06:00.
-Нажмите «Получить прогноз»: программа покажет задержки A, B и C через 30 дней и направление с наименьшей прогнозируемой задержкой.
-
-ГДЕ СМОТРЕТЬ РЕЗУЛЬТАТЫ
-«Результаты и журнал» — сообщения проверки, обучения и прогноза.
-«Качество на тесте» — таблица последней оценки в этом запуске программы.
-«Как пользоваться» — эта инструкция; к ней можно вернуться в любой момент.
-Общая таблица: results/comparison/metrics.json. CSV решений каждой модели находятся в results/comparison/runs.
-Последний прогноз: results/latest_prediction.json.
-
-Данные — единый учебный сценарный ряд с календарём, погодными эпизодами и ДТП. Качество на этом наборе не является проверкой конкретного перекрёстка.
-'''
+Папки: monthly_forecast/models — месячные веса; results — test и кривые по дальности; runs — эпохи; forecasts — отдельные прогнозы и импорты факта. Последний пункт указан относительно monthly_forecast.
+"""
 
 
 def evaluation_rows(pair):
@@ -65,6 +45,9 @@ def evaluation_rows(pair):
     for direction in 'ABC':
         stats = [pair[name].get('by_direction', {}).get(direction, {}) for name in names]
         rows.append((f'Лишняя задержка {direction}, сек', *(number(item.get('mean_extra_delay_minutes'), 60) for item in stats)))
+    for direction in 'ABC':
+        stats = [pair[name].get('by_direction', {}).get(direction, {}) for name in names]
+        rows.append((f'95-й процентиль лишней задержки {direction}, сек', *(number(item.get('p95_extra_delay_minutes'), 60) for item in stats)))
     return rows
 
 
@@ -92,7 +75,7 @@ class Application:
         frame = ttk.Frame(window,padding=24)
         frame.pack(fill='both',expand=True)
         ttk.Label(frame,text='СМ7 · Прогноз задержек',style='Title.TLabel').pack(anchor='w')
-        ttk.Label(frame,text='GRU / ARIMA · TTM-A R2 (1536) → три задержки через 30 дней').pack(anchor='w',pady=(6,12))
+        ttk.Label(frame,text='GRU / ARIMA / TTM · 2880 прогнозов A/B/C на 30 суток, шаг 15 минут').pack(anchor='w',pady=(6,12))
         self.notice = tk.StringVar(value='Выберите действие. Среда подготовлена автоматически.')
         ttk.Label(frame,textvariable=self.notice,wraplength=1000).pack(anchor='w',pady=(0,12))
         selector_row = ttk.Frame(frame)
@@ -106,7 +89,7 @@ class Application:
         entries = [
             ('График задержек по времени',self.open_chart),
             ('Обучить модель',self.start_training),
-            ('Прогноз через 30 дней',self.prediction_dialog),
+            ('Прогноз на месяц',self.prediction_dialog),
             ('Оценить качество на тесте',self.start_evaluation),
             ('Проверить данные',self.check_data),
             ('Обучить все модели',self.start_all_training),
@@ -185,7 +168,7 @@ class Application:
     def start_training(self):
         name = MODEL_NAMES[self.model_selector.current()]
         def operation(progress):
-            from pipeline import train
+            from monthly_forecast.runtime import train
             result=train(progress,self.cancel,model_name=name)
             if name == 'arima':
                 return (f'ARIMA ОБУЧЕНА\n\nВыбранный порядок: {result["selected_order"]}\n'
@@ -194,12 +177,12 @@ class Application:
             return (f'ОБУЧЕНИЕ ЗАВЕРШЕНО\n\nЛучшая эпоха: {result["best_epoch"]}\n'
                     f'MSE validation: {result["validation_mse"]:.6f} мин²\nЭпох выполнено: {result["epochs"]}\n'
                     f'Длительность: {result["seconds"]:.1f} с\n\nЛучшие веса сохранены. Можно получить прогноз или отдельно оценить качество.\n'
-                    f'График обучения: {result["learning_curve"]}\nТест не использовался при выборе эпохи.')
+                    f'Журнал обучения: {result["learning_curve"]}\nТест не использовался при выборе эпохи.')
         self.run_job(f'Обучение {MODEL_LABELS[name]} на train и validation…',operation,training=True)
 
     def start_all_training(self):
         def operation(progress):
-            from comparison import train_all
+            from monthly_forecast.runtime import train_all
             results = train_all(progress,self.cancel)
             lines = ['ВСЕ МОДЕЛИ ОБУЧЕНЫ', '']
             for name, result in results.items():
@@ -210,7 +193,7 @@ class Application:
 
     def start_evaluation(self):
         def operation(progress):
-            from comparison import evaluate_comparison
+            from monthly_forecast.runtime import evaluate_comparison
             return evaluate_comparison(progress=progress)
         self.run_job('Сравнение GRU, ARIMA, двух TTM и Baseline…',operation,on_success=self.show_evaluation)
 
@@ -223,6 +206,9 @@ class Application:
         self.matrix_button.pack(side='right',padx=(10,0))
         self.learning_curves_button = ttk.Button(row,text='Кривые обучения',command=self.open_learning_curves)
         self.learning_curves_button.pack(side='right')
+        self.horizon_button=ttk.Button(row,text='Качество по дальности',command=self.open_horizons)
+        self.horizon_button.pack(side='right',padx=8)
+        self.actions.append(self.horizon_button)
         panes = ttk.Panedwindow(self.metrics_tab,orient='vertical')
         panes.pack(fill='both',expand=True)
         table_frame = ttk.Frame(panes)
@@ -233,7 +219,7 @@ class Application:
         self.metrics_table = ttk.Treeview(table_frame,columns=columns,show='headings',height=8)
         for column in columns:
             label = 'Показатель' if column == 'metric' else MODEL_LABELS[column]
-            width = 320 if column == 'metric' else 160 if column.startswith('ttm_') else 105
+            width = 390 if column == 'metric' else 160 if column.startswith('ttm_') else 105
             self.metrics_table.heading(column,text=label)
             self.metrics_table.column(column,width=width,minwidth=width,stretch=column=='metric',anchor='w' if column=='metric' else 'center')
         self.metrics_table.grid(row=0,column=0,sticky='nsew')
@@ -250,19 +236,20 @@ class Application:
             'Средняя ошибка (MAE) — на сколько секунд прогноз в среднем отличается от фактической задержки, отдельно для A, B и C. Меньше — лучше.\n'
             'Верный выбор — доля случаев, когда выбранное направление действительно имело минимальную задержку. При равенстве минимумов любой из них считается верным. Больше — лучше.\n'
             'Лишняя задержка — средняя разница между фактической задержкой выбранного направления и фактическим минимумом. Меньше — лучше.\n'
+            '95-й процентиль лишней задержки A/B/C — значение, которое не превышают примерно 95% лишних задержек среди рекомендаций этого направления; учитываются и верные решения с нулевой лишней задержкой. Меньше — лучше. Это не MAE и не доверительный интервал.\n'
             'Лишняя задержка A/B/C считается среди рекомендаций соответствующего направления. Числа рекомендаций и верный выбор по направлениям показаны отдельно: кнопка «Матрицы рекомендаций». При отсутствии рекомендаций «—» означает отсутствие оценки. MAE A/B/C считается по всем тестовым примерам.\n'
-            'Baseline (Seasonal Naive) — берёт задержки за 35 дней до целевого времени, то есть за 5 дней до момента прогноза.\n'
+            'Baseline (Seasonal Naive) — повторяет последнюю известную неделю для всех 2880 будущих отметок.\n'
             'В таблице время переведено в секунды; в JSON и CSV сохранены исходные минуты. Проценты показаны от 0 до 100.\n'
-            'Общая таблица: results/comparison/metrics.json; решения каждой модели — в results/comparison/runs. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
+            'Общая таблица: monthly_forecast/results/comparison.json; кривые по дальности доступны отдельной кнопкой. Это оценка на учебном наборе, а не проверка конкретного перекрёстка.')
         help_text.configure(state='disabled')
         help_text.pack(fill='both',expand=True,pady=(6,0))
 
     def show_evaluation(self,result):
         self.evaluation_result = result
         self.matrix_button.state(['!disabled'])
-        self.metrics_notice.set('Результаты последней оценки на одинаковых тестовых примерах. После переобучения оцените качество ещё раз.')
+        self.metrics_notice.set(f'{result.get("test_origins", "—")} исторических запуска × 2880 шагов, разные часы; лучшие validation-веса. После переобучения повторите оценку.' if result.get('artifact_version') == 2 else 'Результаты на одинаковых тестовых примерах.')
         self.refresh_metrics()
-        self.display('ОЦЕНКА ЗАВЕРШЕНА\n\nТаблица доступна во вкладке «Качество на тесте».\nРезультаты сохранены в results/comparison/metrics.json; CSV решений каждой модели — в results/comparison/runs.')
+        self.display('ОЦЕНКА ЗАВЕРШЕНА\n\nТаблица доступна во вкладке «Качество на тесте».\nРезультаты сохранены в monthly_forecast/results/comparison.json; Качество каждого 15-минутного шага доступно по кнопке «Качество по дальности».')
         self.tabs.select(self.metrics_tab)
 
     def refresh_metrics(self,event=None):
@@ -273,7 +260,7 @@ class Application:
         self.metrics_table.configure(columns=('metric',*names),displaycolumns='#all')
         for name in ('metric',*names):
             self.metrics_table.heading(name,text='Показатель' if name=='metric' else MODEL_LABELS[name])
-            width = 320 if name == 'metric' else 160 if name.startswith('ttm_') else 105
+            width = 390 if name == 'metric' else 160 if name.startswith('ttm_') else 105
             self.metrics_table.column(name,width=width,minwidth=width,stretch=name=='metric',anchor='w' if name=='metric' else 'center')
         self.metrics_table.delete(*self.metrics_table.get_children())
         for values in evaluation_rows(self.evaluation_result['groups'][group]):
@@ -290,45 +277,21 @@ class Application:
 
     def open_learning_curves(self):
         try:
-            from learning_curves import open_learning_curves
-            open_learning_curves(self.window,ROOT,self.evaluation_result)
+            from monthly_forecast.ui import open_training_curves
+            open_training_curves(self.window)
         except (OSError, ValueError, KeyError) as error:
             messagebox.showerror('Кривые обучения',str(error),parent=self.window)
 
+    def open_horizons(self):
+        try:
+            from monthly_forecast.ui import open_horizons
+            open_horizons(self.window,MODEL_NAMES[self.model_selector.current()])
+        except (OSError,ValueError,KeyError) as error:
+            messagebox.showerror('Качество по дальности','Сначала оцените месячные модели на тесте.\n'+str(error),parent=self.window)
+
     def prediction_dialog(self):
-        dialog=tk.Toplevel(self.window)
-        model_name = MODEL_NAMES[self.model_selector.current()]
-        dialog.title(f'{MODEL_LABELS[model_name]} — прогноз задержек через 30 дней')
-        dialog.geometry('760x275')
-        frame=ttk.Frame(dialog,padding=16)
-        frame.pack(fill='both',expand=True)
-        path=tk.StringVar(value=str(ROOT.parent/'data-project/traffic_delays.csv'))
-        at=tk.StringVar()
-        ttk.Label(frame,text='История: CSV с timestamp, delay_A, delay_B, delay_C').pack(anchor='w')
-        row=ttk.Frame(frame)
-        row.pack(fill='x',pady=6)
-        ttk.Entry(row,textvariable=path).pack(side='left',fill='x',expand=True)
-        def browse():
-            selected=filedialog.askopenfilename(parent=dialog,filetypes=[('CSV','*.csv')])
-            if selected: path.set(selected)
-        ttk.Button(row,text='Выбрать файл',command=browse).pack(side='right')
-        ttk.Label(frame,text='Время t: ISO 8601 со смещением UTC; пусто — последняя строка истории').pack(anchor='w',pady=(10,4))
-        ttk.Entry(frame,textvariable=at).pack(fill='x')
-        ttk.Label(frame,text=f'Пример: 2025-12-01T12:00:00-06:00. Нужны {MODEL_WINDOWS[model_name]} строки с шагом 15 минут.',wraplength=700).pack(anchor='w',pady=6)
-        def submit():
-            history_file=Path(path.get())
-            origin=at.get().strip() or None
-            dialog.destroy()
-            def operation(progress):
-                from pipeline import predict
-                result=predict(history_file,origin,output_path=ROOT/'results/latest_prediction.json',model_name=model_name)
-                values=result['predicted_delays_seconds']
-                display_time=lambda value: datetime.fromisoformat(value).astimezone(PROJECT_TZ).strftime('%d.%m.%Y %H:%M:%S UTC−06:00')
-                return (f'ПРОГНОЗ ЗАДЕРЖЕК · {MODEL_LABELS[model_name]}\n\nПоследнее наблюдение: {display_time(result["forecast_origin"])}\n'
-                        f'Прогноз на: {display_time(result["target_time"])}\n\nA: {values[0]:.2f} с\nB: {values[1]:.2f} с\nC: {values[2]:.2f} с\n\n'
-                        f'Рекомендуемое направление: {result["selected_light"]}\n\nСохранено в results/latest_prediction.json.\nБудущая фактическая строка не использовалась.')
-            self.run_job('Прогноз по сохранённой модели…',operation)
-        ttk.Button(frame,text='Получить прогноз',command=submit).pack(anchor='e',pady=8)
+        from monthly_forecast.ui import prediction_dialog
+        prediction_dialog(self)
 
     def open_chart(self):
         try:
@@ -344,7 +307,9 @@ class Application:
             rows=load_data()
             from collections import Counter
             counts=Counter(rows[i]['split'] for i in valid_origins(rows))
-            return 'ДАННЫЕ ПРОВЕРЕНЫ\n\nСтрок: '+str(len(rows))+'\nДопустимые окна:\n'+json.dumps(counts,ensure_ascii=False,indent=2)
+            from monthly_forecast.sampling_revision.sampling import select_origins
+            counts={name:len(select_origins(rows,name)) for name in ('train','validation','test')}
+            return 'ДАННЫЕ ПРОВЕРЕНЫ\n\nСтрок: '+str(len(rows))+'\nМесячные запуски с суточным шагом:\n'+json.dumps(counts,ensure_ascii=False,indent=2)
         self.run_job('Проверка данных и границ окон…',operation)
 
     def request_cancel(self):

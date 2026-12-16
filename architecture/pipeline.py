@@ -421,6 +421,7 @@ def metrics(actual, predicted):
             'mae_minutes': float(np.abs(actual[:, index]-predicted[:, index]).mean()),
             'correct_choice_rate': float(np.mean(chosen_actual[mask] == minima[mask])) if count else None,
             'mean_extra_delay_minutes': float(np.mean(chosen_actual[mask]-minima[mask])) if count else None,
+            'p95_extra_delay_minutes': float(np.quantile(chosen_actual[mask]-minima[mask], .95, method='linear')) if count else None,
         }
     return {'examples': len(actual), 'mae_minutes': dict(zip('ABC', np.abs(actual-predicted).mean(axis=0).tolist())),
             'correct_choice_rate': float(np.mean(chosen_actual == minima)),

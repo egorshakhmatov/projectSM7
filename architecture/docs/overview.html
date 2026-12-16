@@ -2,11 +2,11 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>СМ7 · архитектура</title>
 <style>body{font:18px/1.5 system-ui,sans-serif;max-width:1000px;margin:36px auto;padding:0 20px;background:#f3f6f7;color:#173044}h1{font-size:30px}.step{background:white;border:1px solid #bacbd4;border-radius:8px;padding:14px 20px;margin:10px 0}.arrow{text-align:center;color:#537b91}.models{display:flex;gap:12px;flex-wrap:wrap}.models div{flex:1;min-width:170px}small{color:#536976}a{color:#176a9b}</style>
-<h1>СМ7 · прогноз задержек через 30 дней</h1>
+<h1>СМ7 · полный прогноз задержек на месяц</h1>
 <div class="step">START.cmd → Python 3.12, pip, библиотеки → окно программы</div><div class="arrow">↓</div>
 <div class="step">CSV: timestamp и задержки A/B/C · шаг 15 минут · без дополнения истории нулями</div><div class="arrow">↓</div>
 <div class="models"><div class="step">GRU<br><small>52 строки + календарь</small></div><div class="step">ARIMA<br><small>52 строки</small></div><div class="step">TTM-A R2 Linear<br><small>1536 строк + календарь</small></div><div class="step">TTM-A R2 Full<br><small>1536 строк + календарь</small></div></div><div class="arrow">↓</div>
-<div class="step">Три задержки в одной точке t+30 дней → направление с минимальным прогнозом</div>
-<h2>Обучение и проверка</h2><div class="step">Train → обновление весов · Validation → выбор лучших весов · Test → оценка четырёх моделей и Seasonal Naive</div>
-<p>CSV разделён 70/15/15. Общие окна: 44 708 train, 6 111 validation, 6 112 test. Веса, метаданные и связанные журналы включены в проект.</p>
+<div class="step">2880 троек A/B/C от t+15 минут до t+30 суток → направление на каждой отметке</div>
+<div class="step">CSV фактических показаний с другого ПК → проверка структуры, дат и значений → сопоставление с фиксированным прогнозом → качество и покрытие</div><h2>Обучение и проверка</h2><div class="step">Train → обновление весов · Validation → выбор лучших весов · Test → оценка четырёх моделей и Seasonal Naive</div>
+<p>CSV разделён 70/15/15. Общие окна: 465 train, 63 validation, 62 test запуска; каждый на 2880 будущих отметок. Веса, метаданные и связанные журналы включены в проект.</p>
 <p><a href="architecture.md">Архитектура</a> · <a href="model-choice.md">Выбор IBM TTM</a> · <a href="../README.md">Инструкция</a></p></html>

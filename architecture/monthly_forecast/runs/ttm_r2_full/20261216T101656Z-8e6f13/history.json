@@ -1,0 +1,512 @@
+[
+  {
+    "epoch": 0,
+    "train_mse": null,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10155321749439554,
+        "B": 0.07646588105133303,
+        "C": 0.09166424292178232
+      },
+      "correct_choice_rate": 0.6629739858906526,
+      "mean_extra_delay_minutes": 0.030709665961199294,
+      "by_direction": {
+        "A": {
+          "selected_examples": 100704,
+          "mae_minutes": 0.10155321749439342,
+          "correct_choice_rate": 0.6361117731172545,
+          "mean_extra_delay_minutes": 0.02923791294288211,
+          "p95_extra_delay_minutes": 0.14534964999999714
+        },
+        "B": {
+          "selected_examples": 71912,
+          "mae_minutes": 0.07646588105132845,
+          "correct_choice_rate": 0.7161808877516965,
+          "mean_extra_delay_minutes": 0.027145507578707314,
+          "p95_extra_delay_minutes": 0.156923
+        },
+        "C": {
+          "selected_examples": 8824,
+          "mae_minutes": 0.09166424292178235,
+          "correct_choice_rate": 0.5359247506799637,
+          "mean_extra_delay_minutes": 0.07655250067996373,
+          "p95_extra_delay_minutes": 0.290196
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            64059,
+            19839,
+            16806
+          ],
+          [
+            10387,
+            51502,
+            10023
+          ],
+          [
+            2919,
+            1176,
+            4729
+          ]
+        ],
+        "canonical_counts": [
+          [
+            64059,
+            19839,
+            16806
+          ],
+          [
+            10723,
+            51166,
+            10023
+          ],
+          [
+            2931,
+            1177,
+            4716
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.035069892238752204,
+      "mean_mae_seconds": 5.393666829350085
+    }
+  },
+  {
+    "epoch": 1,
+    "train_mse": 0.03428860480586688,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10121505584073506,
+        "B": 0.07549706961756275,
+        "C": 0.0911898083301507
+      },
+      "correct_choice_rate": 0.6609953703703704,
+      "mean_extra_delay_minutes": 0.03084910151565256,
+      "by_direction": {
+        "A": {
+          "selected_examples": 95190,
+          "mae_minutes": 0.10121505584073491,
+          "correct_choice_rate": 0.6430822565395524,
+          "mean_extra_delay_minutes": 0.027935832198760373,
+          "p95_extra_delay_minutes": 0.14355080000000056
+        },
+        "B": {
+          "selected_examples": 69475,
+          "mae_minutes": 0.07549706961756043,
+          "correct_choice_rate": 0.7282331774019432,
+          "mean_extra_delay_minutes": 0.023556155365239296,
+          "p95_extra_delay_minutes": 0.15088600000000002
+        },
+        "C": {
+          "selected_examples": 16775,
+          "mae_minutes": 0.09118980833015117,
+          "correct_choice_rate": 0.48417287630402384,
+          "mean_extra_delay_minutes": 0.0775848118032787,
+          "p95_extra_delay_minutes": 0.25683999999999996
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            61215,
+            19137,
+            14838
+          ],
+          [
+            10276,
+            50594,
+            8605
+          ],
+          [
+            5787,
+            2866,
+            8122
+          ]
+        ],
+        "canonical_counts": [
+          [
+            61215,
+            19137,
+            14838
+          ],
+          [
+            10694,
+            50176,
+            8605
+          ],
+          [
+            5804,
+            2869,
+            8102
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.03486011679945719,
+      "mean_mae_seconds": 5.35803867576893
+    }
+  },
+  {
+    "epoch": 2,
+    "train_mse": 0.034220999351111794,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10101682839937523,
+        "B": 0.07594459394597569,
+        "C": 0.09175443308019576
+      },
+      "correct_choice_rate": 0.6591820987654321,
+      "mean_extra_delay_minutes": 0.03103439839616402,
+      "by_direction": {
+        "A": {
+          "selected_examples": 92526,
+          "mae_minutes": 0.10101682839937583,
+          "correct_choice_rate": 0.6451916218144089,
+          "mean_extra_delay_minutes": 0.028160157577329613,
+          "p95_extra_delay_minutes": 0.146495
+        },
+        "B": {
+          "selected_examples": 71207,
+          "mae_minutes": 0.07594459394597391,
+          "correct_choice_rate": 0.7214178381338914,
+          "mean_extra_delay_minutes": 0.02366814231746879,
+          "p95_extra_delay_minutes": 0.149097
+        },
+        "C": {
+          "selected_examples": 17707,
+          "mae_minutes": 0.09175443308019618,
+          "correct_choice_rate": 0.48201276331394366,
+          "mean_extra_delay_minutes": 0.07567612215507992,
+          "p95_extra_delay_minutes": 0.253495
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            59697,
+            18227,
+            14602
+          ],
+          [
+            11406,
+            51370,
+            8431
+          ],
+          [
+            5810,
+            3362,
+            8535
+          ]
+        ],
+        "canonical_counts": [
+          [
+            59697,
+            18227,
+            14602
+          ],
+          [
+            12187,
+            50589,
+            8431
+          ],
+          [
+            5829,
+            3366,
+            8512
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.03489586682226556,
+      "mean_mae_seconds": 5.374317108510918
+    }
+  },
+  {
+    "epoch": 3,
+    "train_mse": 0.03413714284217486,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10085289927761128,
+        "B": 0.07509809869075977,
+        "C": 0.09144118061891635
+      },
+      "correct_choice_rate": 0.6592978395061728,
+      "mean_extra_delay_minutes": 0.03108689928902117,
+      "by_direction": {
+        "A": {
+          "selected_examples": 96132,
+          "mae_minutes": 0.1008528992776105,
+          "correct_choice_rate": 0.640286273041235,
+          "mean_extra_delay_minutes": 0.028511315129197353,
+          "p95_extra_delay_minutes": 0.14652799999999996
+        },
+        "B": {
+          "selected_examples": 67362,
+          "mae_minutes": 0.07509809869075779,
+          "correct_choice_rate": 0.7331284700573023,
+          "mean_extra_delay_minutes": 0.0231070589649951,
+          "p95_extra_delay_minutes": 0.149097
+        },
+        "C": {
+          "selected_examples": 17946,
+          "mae_minutes": 0.09144118061891722,
+          "correct_choice_rate": 0.48400757829042684,
+          "mean_extra_delay_minutes": 0.07483670762286859,
+          "p95_extra_delay_minutes": 0.25325100000000006
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            61552,
+            19552,
+            15028
+          ],
+          [
+            10129,
+            49385,
+            7848
+          ],
+          [
+            5521,
+            3739,
+            8686
+          ]
+        ],
+        "canonical_counts": [
+          [
+            61552,
+            19552,
+            15028
+          ],
+          [
+            10626,
+            48888,
+            7848
+          ],
+          [
+            5535,
+            3742,
+            8669
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.034884221221610244,
+      "mean_mae_seconds": 5.34784357174571
+    }
+  },
+  {
+    "epoch": 4,
+    "train_mse": 0.03405092912575891,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10143592818917396,
+        "B": 0.07570180020398339,
+        "C": 0.09210652670261167
+      },
+      "correct_choice_rate": 0.6604828042328043,
+      "mean_extra_delay_minutes": 0.030990033950617283,
+      "by_direction": {
+        "A": {
+          "selected_examples": 93484,
+          "mae_minutes": 0.10143592818917473,
+          "correct_choice_rate": 0.6443990415472166,
+          "mean_extra_delay_minutes": 0.02812950946686064,
+          "p95_extra_delay_minutes": 0.14647699999999997
+        },
+        "B": {
+          "selected_examples": 69988,
+          "mae_minutes": 0.07570180020398191,
+          "correct_choice_rate": 0.7271532262673601,
+          "mean_extra_delay_minutes": 0.02330830355203749,
+          "p95_extra_delay_minutes": 0.149097
+        },
+        "C": {
+          "selected_examples": 17968,
+          "mae_minutes": 0.09210652670261213,
+          "correct_choice_rate": 0.48447239536954584,
+          "mean_extra_delay_minutes": 0.07579425356188779,
+          "p95_extra_delay_minutes": 0.253495
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            60241,
+            18602,
+            14641
+          ],
+          [
+            10876,
+            50892,
+            8220
+          ],
+          [
+            5869,
+            3394,
+            8705
+          ]
+        ],
+        "canonical_counts": [
+          [
+            60241,
+            18602,
+            14641
+          ],
+          [
+            11585,
+            50183,
+            8220
+          ],
+          [
+            5887,
+            3397,
+            8684
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.03500211975177855,
+      "mean_mae_seconds": 5.3848851019153745
+    }
+  },
+  {
+    "epoch": 5,
+    "train_mse": 0.03400032932078967,
+    "validation": {
+      "examples": 181440,
+      "mae_minutes": {
+        "A": 0.10154664457753326,
+        "B": 0.07565803200622664,
+        "C": 0.09198384065263725
+      },
+      "correct_choice_rate": 0.6599426807760141,
+      "mean_extra_delay_minutes": 0.030942381492504407,
+      "by_direction": {
+        "A": {
+          "selected_examples": 91350,
+          "mae_minutes": 0.10154664457753507,
+          "correct_choice_rate": 0.646896551724138,
+          "mean_extra_delay_minutes": 0.027966960383141764,
+          "p95_extra_delay_minutes": 0.145399
+        },
+        "B": {
+          "selected_examples": 72665,
+          "mae_minutes": 0.07565803200622553,
+          "correct_choice_rate": 0.7193421867474025,
+          "mean_extra_delay_minutes": 0.02375111548888736,
+          "p95_extra_delay_minutes": 0.14920260000000038
+        },
+        "C": {
+          "selected_examples": 17425,
+          "mae_minutes": 0.09198384065263743,
+          "correct_choice_rate": 0.4806312769010043,
+          "mean_extra_delay_minutes": 0.07652964476327115,
+          "p95_extra_delay_minutes": 0.253495
+        }
+      },
+      "direction_matrix": {
+        "labels": [
+          "A",
+          "B",
+          "C"
+        ],
+        "rows": "predicted",
+        "columns": "actual",
+        "tie_aware_counts": [
+          [
+            59094,
+            17880,
+            14376
+          ],
+          [
+            11580,
+            52271,
+            8814
+          ],
+          [
+            6149,
+            2901,
+            8375
+          ]
+        ],
+        "canonical_counts": [
+          [
+            59094,
+            17880,
+            14376
+          ],
+          [
+            12453,
+            51398,
+            8814
+          ],
+          [
+            6166,
+            2904,
+            8355
+          ]
+        ],
+        "actual_tie_examples": 3004,
+        "canonical_tie_break": "first_minimum_A_B_C",
+        "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+      },
+      "mse": 0.0349562280623454,
+      "mean_mae_seconds": 5.383770344727961
+    }
+  }
+]

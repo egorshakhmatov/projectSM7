@@ -1,41 +1,25 @@
-# Программа СМ7
+# Программа СМ7: месячный прогноз
 
-Запустите [START.cmd](../START.cmd) в корне проекта или прежний [START.cmd](START.cmd) в этой папке. Python 3.12, pip и библиотеки подготавливаются автоматически. [Первый запуск Windows](docs/windows-first-run.md).
+Запустите [START.cmd](../START.cmd). Основное окно использует новые месячные модели из monthly_forecast/models.
 
-## Порядок работы
+1. «Проверить данные»; при необходимости откройте график исходного ряда.
+2. Выберите GRU, ARIMA, TTM-A R2 Linear или Full. Модели уже обучены.
+3. «Оценить качество на тесте» — общая таблица и матрицы. «Качество по дальности» — все 2880 шагов для лучших весов. «Кривые обучения» — train/validation по эпохам.
+4. «Прогноз на месяц» — таблица и графики следующих 2880 отметок. История: timestamp, delay_A/B/C, минуты, шаг 15 минут, дата с UTC-смещением.
+5. В окне результата загрузите CSV показаний с другого ПК. Доступны частичная передача и строгая проверка полного месяца. Прогноз сохраняется неизменным, неизвестный факт не заменяется нулями.
+6. Для демонстрации используйте «Пример тестовой истории» и файлы facts_first_day.csv / facts_full_month.csv из monthly_forecast/examples.
 
-1. «Проверить данные» проверяет текущий CSV; график открывает просмотр по датам.
-2. Выберите GRU, ARIMA, TTM-A R2 Linear или TTM-A R2 Full. Все четыре сохранённые модели готовы к прогнозу.
-3. «Оценить качество на тесте» сравнивает модели и Baseline на одних датах. Кнопки рядом открывают матрицы и кривые.
-4. «Прогноз через 30 дней» принимает CSV с timestamp, delay_A/B/C, шагом 15 минут и UTC-смещением. Можно указать момент t.
-5. При необходимости обучите одну или все модели и повторите тестовую оценку.
+[Полная инструкция и форматы](monthly_forecast/README.md), [модель и обучение](docs/model-choice.md), [графики качества](docs/learning-curves.md).
 
-Выход — три задержки в одной будущей точке t+30 дней. CSV содержит минуты; метрики — секунды. Для GRU/ARIMA нужны 52 реальные строки, для TTM — 1536. Короткие окна и пропуски отклоняются без padding.
-
-График поддерживает выбор даты, день/неделю/месяц, одинаковую шкалу Y, совмещённый вид и экспорт. [Метрики и матрицы](docs/model-comparison.md), [кривые](docs/learning-curves.md).
-
-## Модели и результаты
-
-Рабочие веса — в `models/`. Основная Full без сглаживания продолжает обучение активных весов, 5–12 эпох. [Устройство Full](ttm_full_runtime/README.md), [выбор IBM 1536-720-r2](docs/model-choice.md).
-
-В поставке оставлены актуальные журналы `results/runs/<GRU run_id>/`, `results/<модель>/runs/<run_id>/` и одна общая оценка `results/comparison/`. По ним работают таблица, матрицы и кривые. Новое обучение и оценка создают новые журналы автоматически.
-
-Данные и генератор при финализации не менялись. Деление 70/15/15, общие окна 44 708/6 111/6 112. Test не выбирает эпоху. Seasonal Naive повторяет известную задержку за 35 дней до цели.
-
-## Команды разработчика
-
-Из этой папки в подготовленной среде:
+Команды из architecture:
 
 ```powershell
-.\.venv\Scripts\python.exe run.py validate
-.\.venv\Scripts\python.exe run.py train --model ttm_r2_full
 .\.venv\Scripts\python.exe run.py train-all
+.\.venv\Scripts\python.exe run.py train --model ttm_r2_full
 .\.venv\Scripts\python.exe run.py compare
-.\.venv\Scripts\python.exe run.py predict --model ttm_r2_full --history examples/history.csv
-.\.venv\Scripts\python.exe -X utf8 -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m release.verify
+.\.venv\Scripts\python.exe run.py predict --model gru --history examples/history.csv
+.\.venv\Scripts\python.exe -m unittest monthly_forecast.test_monthly -v
+.\.venv\Scripts\python.exe -m monthly_forecast.verify
 ```
 
-`run.py` без команды открывает обычное окно. Среда `.venv`, кеши `.runtime` и новые автоматически создаваемые результаты не добавляются в Git. Исправная среда проверяется без сетевых запросов. Linear при новом обучении может скачать исходные веса IBM; готовые модели и начальная Full работают без них.
-
-[Архитектура](docs/architecture.md) · [Контракты](docs/interfaces.md) · [Итог и проверки](release/README.md)
+Данные и генератор не менялись. В monthly_forecast находятся новые веса, журналы, тестовые кривые и сохранённые прогнозы. Старые models/results и release относятся к одноконечному прототипу; основное окно и команды обучения/прогноза используют месячный режим. Установщик и зависимости прежние.

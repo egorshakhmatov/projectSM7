@@ -1,0 +1,116 @@
+{
+  "artifact_version": 2,
+  "steps": 2880,
+  "step_minutes": 15,
+  "model_name": "ttm_r2_full",
+  "run_id": "20261216T101634Z-0b7457",
+  "best_epoch": 4,
+  "epochs": 9,
+  "validation": {
+    "examples": 181440,
+    "mae_minutes": {
+      "A": 0.10168981465148769,
+      "B": 0.07591208922208864,
+      "C": 0.09194084416563479
+    },
+    "correct_choice_rate": 0.6635030864197531,
+    "mean_extra_delay_minutes": 0.03044667200727513,
+    "by_direction": {
+      "A": {
+        "selected_examples": 97893,
+        "mae_minutes": 0.10168981465148692,
+        "correct_choice_rate": 0.6396882310277547,
+        "mean_extra_delay_minutes": 0.028298200862165834,
+        "p95_extra_delay_minutes": 0.14493859999999875
+      },
+      "B": {
+        "selected_examples": 69804,
+        "mae_minutes": 0.07591208922208578,
+        "correct_choice_rate": 0.7266059251618818,
+        "mean_extra_delay_minutes": 0.02440408061142628,
+        "p95_extra_delay_minutes": 0.15217700000000006
+      },
+      "C": {
+        "selected_examples": 13743,
+        "mae_minutes": 0.0919408441656353,
+        "correct_choice_rate": 0.5126246088917995,
+        "mean_extra_delay_minutes": 0.07644225780397292,
+        "p95_extra_delay_minutes": 0.266752
+      }
+    },
+    "direction_matrix": {
+      "labels": [
+        "A",
+        "B",
+        "C"
+      ],
+      "rows": "predicted",
+      "columns": "actual",
+      "tie_aware_counts": [
+        [
+          62621,
+          19654,
+          15618
+        ],
+        [
+          10188,
+          50720,
+          8896
+        ],
+        [
+          4483,
+          2215,
+          7045
+        ]
+      ],
+      "canonical_counts": [
+        [
+          62621,
+          19654,
+          15618
+        ],
+        [
+          10597,
+          50311,
+          8896
+        ],
+        [
+          4495,
+          2217,
+          7031
+        ]
+      ],
+      "actual_tie_examples": 3004,
+      "canonical_tie_break": "first_minimum_A_B_C",
+      "tie_aware_rule": "predicted_if_actual_minimum_else_first_actual_minimum"
+    },
+    "mse": 0.03502784976756404,
+    "mean_mae_seconds": 5.390854960784161
+  },
+  "validation_mse": 0.03502784976756404,
+  "seconds": 17.905999999959022,
+  "initialization": {
+    "kind": "monthly_experiment_resume",
+    "run_id": "20261216T093128Z-59bf18"
+  },
+  "window": 1536,
+  "train_origins": 465,
+  "validation_origins": 63,
+  "origin_stride": 96,
+  "sampling": "balanced_civil_quarter_daily_v1",
+  "output": "direct_calendar_conditioned_low_rank_month_v1",
+  "test_used_for_selection": false,
+  "csv_sha256_lf": "cb5247b99b50299aea4c967e918f089f76ae254d240d95ac6aaa89766c558275",
+  "weights_sha256": "1795c17e57d60d2b24c40e3ba8de3422fd06ef273f0da221a2a1711e9b68fb47",
+  "training": {
+    "seed": 42,
+    "max_epochs": 20,
+    "patience": 5,
+    "batch_size": 16,
+    "criterion": "MSE+.02*normalized_C_weighted_choice",
+    "c_choice_weight": 1.5,
+    "selection": "validation_accuracy_then_regret_then_mse_with_10percent_guards"
+  },
+  "total_parameters": 2838181,
+  "trainable_parameters": 2838181
+}

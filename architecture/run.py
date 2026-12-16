@@ -27,6 +27,8 @@ def configure_console() -> None:
 
 def get_status() -> dict:
     config = json.loads((ROOT / "config.json").read_text(encoding="utf-8"))
+    config['paths'].update(weights='monthly_forecast/models/gru/best.pt',model_metadata='monthly_forecast/models/gru/metadata.json')
+    config['model'].update(output_steps=2880,output_activation='clip_nonnegative',decoder='calendar_conditioned_rank16')
     status = {
         "phase": "training_and_forecast",
         "python_version": sys.version.split()[0],
@@ -47,8 +49,8 @@ def get_status() -> dict:
     status['model_error'] = None
     if status['torch_installed'] and all(status['artifacts'][key]['exists'] for key in ('weights', 'model_metadata')):
         try:
-            from pipeline import load_model
-            _, metadata = load_model()
+            from monthly_forecast.runtime import load
+            _, metadata = load('gru')
             status['forecast_available'] = True
             status['model_run_id'] = metadata['run_id']
         except Exception as error:
@@ -96,14 +98,17 @@ def run_data_command(argv: list[str]) -> int:
     parser.add_argument("--directory", type=Path, default=ROOT.parent / "data-project")
     args = parser.parse_args(argv)
     sys.path.insert(0, str(ROOT.parent / "data-project"))
-    from prepare_data import COUNTS, load_split, validate
+    from prepare_data import COUNTS, load_data, validate
     if args.command == "validate":
         validate(args.directory)
     else:
+        from monthly_forecast.data import MonthData,H
+        from monthly_forecast.runtime import STRIDE
+        rows=load_data(args.directory)
         summary = {}
         for split in COUNTS:
-            X, y = load_split(split, args.directory)
-            summary[split] = {"X_shape": [len(X), 52, 3], "y_shape": [len(y), 3], "windows": len(X)}
+            data=MonthData(rows,split,52,stride=STRIDE)
+            summary[split] = {"X_shape": [len(data), 52, 3], "y_shape": [len(data), H, 3], "windows": len(data),"sampling":data.sampling,"nominal_cadence_steps":STRIDE}
         print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 0
 
@@ -154,22 +159,22 @@ def main() -> int:
         print(json.dumps(verify_model(), ensure_ascii=False, indent=2))
         return 0
     if args.command in ML_COMMANDS:
-        from pipeline import train, evaluate, predict, make_control_example
+        from monthly_forecast.runtime import train, evaluate, predict
         progress = lambda message: print(message, file=sys.stderr, flush=True)
         if args.command == 'train':
             result = train(progress=progress, model_name=args.model)
         elif args.command == 'train-all':
-            from comparison import train_all
+            from monthly_forecast.runtime import train_all
             result = train_all(progress=progress)
         elif args.command == 'compare':
-            from comparison import evaluate_comparison
+            from monthly_forecast.runtime import evaluate_comparison
             result = evaluate_comparison(progress=progress, output_directory=args.output_directory)
         elif args.command == 'evaluate':
             result = evaluate(args.model_directory, args.output_directory, progress, model_name=args.model)
         elif args.command == 'predict':
             result = predict(args.history, args.at, args.model_directory, args.output, model_name=args.model)
         elif args.command == 'control-example':
-            result = make_control_example()
+            result = predict(ROOT/'examples/history.csv',model_name='gru')
         else:
             from plotting import save_delay_plot
             result = {'graph': str(save_delay_plot(args.output, args.start, args.end))}
