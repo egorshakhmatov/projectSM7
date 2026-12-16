@@ -1,0 +1,4 @@
+# Preserve bytes of immutable forecast, hashes and sender files on Windows checkouts.
+reference_forecast/** -text whitespace=cr-at-eol
+received_*.csv -text whitespace=cr-at-eol
+rejected_*.csv -text whitespace=cr-at-eol

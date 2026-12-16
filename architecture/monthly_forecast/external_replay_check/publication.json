@@ -1,0 +1,34 @@
+{
+  "label": "publication",
+  "forecast_id": "20261216T104926Z-c09c39be",
+  "received": 2880,
+  "unknown": 0,
+  "accuracy_percent": 63.923611111111114,
+  "mean_mae_seconds": 5.507850636820248,
+  "mean_extra_seconds": 2.096094375,
+  "directions": {
+    "A": {
+      "recommendations": 1357,
+      "mean_extra_seconds": 2.096486131171702,
+      "p95_extra_seconds": 10.765272000000005,
+      "mae_seconds": 5.916304262943988
+    },
+    "B": {
+      "recommendations": 1030,
+      "mean_extra_seconds": 1.8811743495145634,
+      "p95_extra_seconds": 9.728573999999988,
+      "mae_seconds": 5.046308253116592
+    },
+    "C": {
+      "recommendations": 493,
+      "mean_extra_seconds": 2.544037606490872,
+      "p95_extra_seconds": 13.036715999999995,
+      "mae_seconds": 5.560939394400161
+    }
+  },
+  "facts_sha256": "9be90539916d97246cde304a7c25e429570273aec24ab097332beda32a9d5f68",
+  "forecast_unchanged": true,
+  "protected_files_unchanged": 31,
+  "matched_by_timestamp": true,
+  "units_verified_seconds": true
+}
